@@ -1,4 +1,4 @@
-theme = light:Catppuccin Latte,dark:Catppuccin Frappe
+theme = light:Ayu Light,dark:Ayu Mirage
 
 background-opacity = 0.95
 background-blur = true

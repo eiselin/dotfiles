@@ -59,18 +59,8 @@ if [ -f "$TMUX_CONF" ]; then
   echo "  tmux"
 fi
 
-# Neovim — swap tokyonight style (day=light, night=dark)
-NVIM_CONFIG="$HOME/.config/nvim/init.lua"
-if [ -f "$NVIM_CONFIG" ]; then
-  if [ "$MODE" = "dark" ]; then
-    sed -i '' 's/style = "day"/style = "night"/' "$NVIM_CONFIG"
-    sed -i '' 's/colorscheme tokyonight-day/colorscheme tokyonight-night/' "$NVIM_CONFIG"
-  else
-    sed -i '' 's/style = "night"/style = "day"/' "$NVIM_CONFIG"
-    sed -i '' 's/colorscheme tokyonight-night/colorscheme tokyonight-day/' "$NVIM_CONFIG"
-  fi
-  echo "  nvim (restart nvim to apply)"
-fi
+# Neovim — volgt de macOS-appearance vanzelf via auto-dark-mode.nvim
+# (catppuccin-frappe/latte → tegenwoordig ayu-mirage/ayu-light). Niets te doen.
 
 # Claude Code theme
 CLAUDE_SETTINGS="$HOME/.claude/settings.json"
