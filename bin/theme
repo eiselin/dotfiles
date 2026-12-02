@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""theme: switch colour schemes for herdr-app, nvim, lazygit (+ delta), yazi and pi.
+"""theme: switch colour schemes for herdr-app, nvim, lazygit (+ delta), yazi, pi and Vivaldi.
 
 Every app keeps following macOS light/dark on its own. This script decides
 *which* theme each half uses. Every palette is stored in this file, so copying
@@ -8,7 +8,8 @@ this one file to another Mac brings every theme along.
   theme                       show the current dark/light themes
   theme list                  list every available theme
   theme set <dark> <light>    set both halves     (theme set kanagawa-wave rose-pine-dawn)
-  theme set <family>          set a family's pair (theme set gruvbox)
+  theme set <family>          set a family's dark + light pair (theme set ayu; short
+                              forms work too: theme set gruv, theme set rose)
   theme dark <name>           change the dark half only
   theme light <name>          change the light half only
   theme apply                 regenerate everything from the saved choice
@@ -25,6 +26,9 @@ What gets written (backups of files we did not write go next to them as *.bak-th
   bat        ~/.config/bat/themes/ts-<name>.tmTheme where bat has no official theme
   yazi       ~/.config/yazi/flavors/ts-<name>.yazi + [flavor] in theme.toml
   pi         ~/.pi/agent/themes/<name>.json + "theme" in ~/.pi/agent/settings.json
+  vivaldi    two browser themes ("<name> (theme)") in every Vivaldi profile's Preferences, set as
+             its OS-dark/OS-light themes. Vivaldi rewrites that file when it quits, so this
+             step only runs while Vivaldi is closed (otherwise: quit it, then `theme apply`).
   wallpaper  ~/.local/share/theme-switcher/wallpapers/ts-*.heic: one dynamic HEIC holding the
              light and the dark gradient, so macOS swaps it with the appearance. Drawn by a
              small Swift helper compiled once into ~/.cache/theme-switcher (needs swiftc,
@@ -1195,6 +1199,62 @@ def apply_wallpaper(dark, light, state):
 
 
 # ---------------------------------------------------------------------------
+# Vivaldi
+# ---------------------------------------------------------------------------
+VIVALDI = os.path.join(HOME, "Library", "Application Support", "Vivaldi")
+# One fixed theme id per half: re-applying replaces our two themes instead of piling up new ones.
+VIVALDI_IDS = {"dark": "3c0f5d0e-7e1a-4b6f-9d2a-5e7c1b0a9d01", "light": "3c0f5d0e-7e1a-4b6f-9d2a-5e7c1b0a9d02"}
+
+
+def vivaldi_theme(t):
+    p = t["p"]
+    return {
+        "id": VIVALDI_IDS[t["appearance"]], "name": "%s (theme)" % t["name"], "version": 1, "engineVersion": 1,
+        "url": "", "backgroundImage": "", "backgroundPosition": "stretch",
+        "colorBg": p["bg"], "colorFg": p["fg"], "colorWindowBg": p["bg_dark"],
+        "colorAccentBg": p["bg_dark"], "colorHighlightBg": p["accent"],
+        "accentFromPage": False, "accentOnWindow": False, "accentSaturationLimit": 1,
+        "preferSystemAccent": False, "colorPosition": "", "alpha": 1, "blur": 0, "dimBlurred": False,
+        "contrast": 0, "radius": 8, "simpleScrollbar": False,
+        "transparencyTabBar": False, "transparencyTabs": False,
+    }
+
+
+def vivaldi_running():
+    return subprocess.run(["pgrep", "-x", "Vivaldi"], capture_output=True).returncode == 0
+
+
+def apply_vivaldi(dark, light):
+    if not os.path.isdir(VIVALDI):
+        return
+    profiles = [os.path.join(VIVALDI, d, "Preferences") for d in sorted(os.listdir(VIVALDI))
+                if (d == "Default" or d.startswith("Profile ")) and os.path.isfile(os.path.join(VIVALDI, d, "Preferences"))]
+    if not profiles:
+        return
+    mine = [vivaldi_theme(dark), vivaldi_theme(light)]
+    todo = []
+    for path in profiles:
+        raw = read(path)
+        data = json.loads(raw)
+        v = data.setdefault("vivaldi", {})
+        themes = v.setdefault("themes", {})
+        user = [x for x in themes.get("user", []) if x.get("id") not in VIVALDI_IDS.values()]
+        themes["user"] = user + mine
+        sched = v.setdefault("theme", {}).setdefault("schedule", {}).setdefault("o_s", {})
+        sched.update(dark=VIVALDI_IDS["dark"], light=VIVALDI_IDS["light"])
+        new = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+        if new != raw:
+            todo.append((path, new))
+    if not todo:
+        return
+    if vivaldi_running():  # it would overwrite our edit when it quits
+        WARNINGS.append("vivaldi: still on the previous theme; quit Vivaldi (Cmd-Q), then run `theme apply`")
+        return
+    for path, new in todo:
+        write(path, new, "vivaldi (%s)" % os.path.basename(os.path.dirname(path)))
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -1227,6 +1287,20 @@ def resolve(word, slot=None):
     if cands:
         sys.exit("theme: '%s' is ambiguous: %s" % (word, ", ".join(cands)))
     sys.exit("theme: unknown theme '%s' (see `theme list`)" % word)
+
+
+def family_of(word):
+    """Family name, alias or a fragment matching exactly one family (rose, gruv, cat) -> family."""
+    aliases = {"rosepine": "rose-pine", "tokyo-night": "tokyonight", "tokyo": "tokyonight",
+               "one-dark": "onedark", "one": "onedark", "nightowl": "night-owl", "gh": "github"}
+    w = aliases.get(word, word)
+    fams = [f for f, _, _ in FAMILIES]
+    if w in fams:
+        return w
+    if w in THEMES:  # an exact theme name (e.g. rose-pine-moon) means that one theme
+        return None
+    hits = [f for f in fams if f.startswith(w)] or [f for f in fams if w in f]
+    return hits[0] if len(hits) == 1 else None
 
 
 def swatch(t):
@@ -1265,7 +1339,8 @@ def cmd_status(state):
 def apply(state):
     dark, light = THEMES[state["dark"]], THEMES[state["light"]]
     os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
-    for step in (apply_herdr, apply_pi, apply_delta, apply_lazygit, apply_yazi, apply_nvim):
+    for step in (apply_herdr, apply_pi, apply_delta, apply_lazygit, apply_yazi, apply_nvim,
+                 apply_vivaldi):
         try:
             step(dark, light)
         except Exception as e:  # keep going: one broken app must not block the rest
@@ -1283,6 +1358,8 @@ def apply(state):
     for w in WARNINGS:
         print("\nwarning: " + w)
     print("\nherdr-app and running nvims switch now; restart lazygit, yazi and pi to see it.")
+    if any(c.startswith("vivaldi") for c in CHANGED):
+        print("Vivaldi picks up its new theme the next time it starts.")
 
 
 def main(argv):
@@ -1295,10 +1372,10 @@ def main(argv):
     elif cmd in ("list", "ls", "-l"):
         cmd_list(state)
     elif cmd == "set" and len(args) == 1:
-        w = args[0].lower()
-        fams = {f: (d, l) for f, d, l in FAMILIES}
-        if w in fams or w in ("rosepine", "tokyo", "tokyo-night", "one-dark", "nightowl"):
-            state.update(dark=resolve(w, "dark"), light=resolve(w, "light"))
+        w = args[0].lower().strip()
+        fam = family_of(w)
+        if fam:  # a family (or a short form of one): set its dark and light pair
+            state.update(dark=resolve(fam, "dark"), light=resolve(fam, "light"))
         else:
             name = resolve(w)
             state[THEMES[name]["appearance"]] = name
