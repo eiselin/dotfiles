@@ -40,4 +40,9 @@ rm -rf "$DOTFILES_DIR/ghostty"
 mkdir -p "$DOTFILES_DIR/ghostty"
 [ -f "$GHOSTTY_DIR/config" ] && cp "$GHOSTTY_DIR/config" "$DOTFILES_DIR/ghostty/config"
 
+# --- theme (colour scheme switcher: herdr-app, nvim, lazygit/delta, yazi, pi, wallpaper) ---
+echo "  theme"
+mkdir -p "$DOTFILES_DIR/bin"
+[ -f "$HOME/.local/bin/theme" ] && cp "$HOME/.local/bin/theme" "$DOTFILES_DIR/bin/theme"
+
 echo "Done."

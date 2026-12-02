@@ -1,0 +1,1319 @@
+#!/usr/bin/env python3
+"""theme: switch colour schemes for herdr-app, nvim, lazygit (+ delta), yazi and pi.
+
+Every app keeps following macOS light/dark on its own. This script decides
+*which* theme each half uses. Every palette is stored in this file, so copying
+this one file to another Mac brings every theme along.
+
+  theme                       show the current dark/light themes
+  theme list                  list every available theme
+  theme set <dark> <light>    set both halves     (theme set kanagawa-wave rose-pine-dawn)
+  theme set <family>          set a family's pair (theme set gruvbox)
+  theme dark <name>           change the dark half only
+  theme light <name>          change the light half only
+  theme apply                 regenerate everything from the saved choice
+                              (run this once after copying the script to a new Mac)
+  theme wallpaper on|off      matching gradient wallpaper (default on)
+
+Short names work: `mocha`, `dawn`, `night-owl`, `catppuccin`, ...
+
+What gets written (backups of files we did not write go next to them as *.bak-theme):
+  herdr-app  ~/.config/herdr-app/themes/<name>.json, settings.json + layouts/terminals-edited.json
+  nvim       ~/.config/nvim/lua/theme_switcher/ (plugin specs + apply logic; init.lua hooks into it)
+  lazygit    darkTheme/lightTheme block in lazygit's config.yml
+  delta      ~/.config/delta/lazygit.gitconfig ([delta "dark"] / [delta "light"])
+  bat        ~/.config/bat/themes/ts-<name>.tmTheme where bat has no official theme
+  yazi       ~/.config/yazi/flavors/ts-<name>.yazi + [flavor] in theme.toml
+  pi         ~/.pi/agent/themes/<name>.json + "theme" in ~/.pi/agent/settings.json
+  wallpaper  ~/.local/share/theme-switcher/wallpapers/ts-*.heic: one dynamic HEIC holding the
+             light and the dark gradient, so macOS swaps it with the appearance. Drawn by a
+             small Swift helper compiled once into ~/.cache/theme-switcher (needs swiftc,
+             part of the Xcode Command Line Tools). Applied to every Space and display by
+             updating macOS's wallpaper store (Index.plist, backed up once) and restarting
+             WallpaperAgent.
+State: ~/.config/theme-switcher/state.json (nvim watches it and switches live).
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+XDG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+STATE_FILE = os.path.join(XDG, "theme-switcher", "state.json")
+DEFAULT_STATE = {"dark": "tokyonight-night", "light": "catppuccin-latte"}
+
+# ---------------------------------------------------------------------------
+# Palettes
+# ---------------------------------------------------------------------------
+# Semantic keys: bg (editor/terminal background), bg_dark (sidebars/canvas),
+# bg_hl (raised/current line), sel (selection), surface (strong border),
+# comment, muted (secondary text), fg, red, orange, yellow, green, cyan, blue,
+# purple, accent; optional: cursor, author (lazygit author colour).
+# ansi = the 16 terminal colours (derived from the palette when omitted).
+
+NVIM_PLUGINS = {
+    "tokyonight": ("folke/tokyonight.nvim", "tokyonight.nvim"),
+    "catppuccin": ("catppuccin/nvim", "catppuccin"),
+    "gruvbox": ("ellisonleao/gruvbox.nvim", "gruvbox.nvim"),
+    "rose-pine": ("rose-pine/neovim", "rose-pine"),
+    "everforest": ("sainnhe/everforest", "everforest"),
+    "ayu": ("Shatur/neovim-ayu", "neovim-ayu"),
+    "github": ("projekt0n/github-nvim-theme", "github-theme"),
+    "onedarkpro": ("olimorris/onedarkpro.nvim", "onedarkpro.nvim"),
+    "solarized": ("maxmx03/solarized.nvim", "solarized.nvim"),
+    "night-owl": ("oxfist/night-owl.nvim", "night-owl.nvim"),
+    "monokai-pro": ("loctvl842/monokai-pro.nvim", "monokai-pro.nvim"),
+    "kanagawa": ("rebelot/kanagawa.nvim", "kanagawa.nvim"),
+}
+BASE16_PLUGIN = ("nvim-mini/mini.base16", "mini.base16")  # fallback for themes without a plugin
+
+FAMILIES = []  # (family, default dark, default light)
+THEMES = {}
+
+
+def _pal(spec):
+    return dict(kv.split("=") for kv in spec.split())
+
+
+def family(name, dark, light):
+    FAMILIES.append((name, dark, light))
+
+
+def theme(name, fam, appearance, nvim, bat, pal, ansi=None, lazygit=None, delta=None):
+    p = _pal(pal)
+    THEMES[name] = {
+        "name": name, "family": fam, "appearance": appearance,
+        "nvim": nvim, "bat": bat, "p": p,
+        "ansi": ansi.split() if ansi else None,
+        "lazygit": lazygit or {}, "delta": delta or {},
+    }
+
+
+def _tn_lazygit(active, inactive, options, sel, purple, yellow, unstaged, fg, bg_hl):
+    return {
+        "activeBorderColor": [active, "bold"], "inactiveBorderColor": [inactive],
+        "searchingActiveBorderColor": [active, "bold"], "optionsTextColor": [options],
+        "selectedLineBgColor": [sel], "inactiveViewSelectedLineBgColor": [bg_hl],
+        "cherryPickedCommitFgColor": [options], "cherryPickedCommitBgColor": [purple],
+        "markedBaseCommitFgColor": [options], "markedBaseCommitBgColor": [yellow],
+        "unstagedChangesColor": [unstaged], "defaultFgColor": [fg],
+    }
+
+
+def _tn_delta(minus, minus_emph, plus, plus_emph, ln_minus, ln_plus, ln_zero):
+    return {"minus": minus, "minus_emph": minus_emph, "plus": plus, "plus_emph": plus_emph,
+            "ln_minus": ln_minus, "ln_plus": ln_plus, "ln_zero": ln_zero, "bold": False}
+
+
+# --- Tokyo Night (folke/tokyonight.nvim; lazygit/delta values from its extras/) ---
+family("tokyonight", "tokyonight-night", "tokyonight-day")
+theme("tokyonight-night", "tokyonight", "dark", ("tokyonight", "tokyonight-night"), ["tokyonight_night"],
+      "bg=#1a1b26 bg_dark=#16161e bg_hl=#292e42 sel=#283457 surface=#3b4261 comment=#565f89 muted=#a9b1d6 "
+      "fg=#c0caf5 red=#f7768e orange=#ff9e64 yellow=#e0af68 green=#9ece6a cyan=#7dcfff blue=#7aa2f7 "
+      "purple=#bb9af7 accent=#7aa2f7 author=#7dcfff",
+      "#15161e #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #a9b1d6 "
+      "#414868 #ff899d #9fe044 #faba4a #8db0ff #c7a9ff #a4daff #c0caf5",
+      _tn_lazygit("#ff9e64", "#27a1b9", "#7aa2f7", "#283457", "#bb9af7", "#e0af68", "#db4b4b", "#c0caf5", "#292e42"),
+      _tn_delta("#4a272f", "#713137", "#243e4a", "#2c5a66", "#914c54", "#449dab", "#3b4261"))
+theme("tokyonight-storm", "tokyonight", "dark", ("tokyonight", "tokyonight-storm"), [],
+      "bg=#24283b bg_dark=#1f2335 bg_hl=#292e42 sel=#2e3c64 surface=#3b4261 comment=#565f89 muted=#a9b1d6 "
+      "fg=#c0caf5 red=#f7768e orange=#ff9e64 yellow=#e0af68 green=#9ece6a cyan=#7dcfff blue=#7aa2f7 "
+      "purple=#bb9af7 accent=#7aa2f7 author=#7dcfff",
+      "#1d202f #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #a9b1d6 "
+      "#414868 #ff899d #9fe044 #faba4a #8db0ff #c7a9ff #a4daff #c0caf5",
+      _tn_lazygit("#ff9e64", "#29a4bd", "#7aa2f7", "#2e3c64", "#bb9af7", "#e0af68", "#db4b4b", "#c0caf5", "#292e42"),
+      _tn_delta("#52313f", "#763842", "#2b485a", "#316172", "#914c54", "#449dab", "#3b4261"))
+theme("tokyonight-moon", "tokyonight", "dark", ("tokyonight", "tokyonight-moon"), ["tokyonight_moon"],
+      "bg=#222436 bg_dark=#1e2030 bg_hl=#2f334d sel=#2d3f76 surface=#3b4261 comment=#636da6 muted=#828bb8 "
+      "fg=#c8d3f5 red=#ff757f orange=#ff966c yellow=#ffc777 green=#c3e88d cyan=#86e1fc blue=#82aaff "
+      "purple=#c099ff accent=#82aaff author=#86e1fc",
+      "#1b1d2b #ff757f #c3e88d #ffc777 #82aaff #c099ff #86e1fc #828bb8 "
+      "#444a73 #ff8d94 #c7fb6d #ffd8ab #9ab8ff #caabff #b2ebff #c8d3f5",
+      _tn_lazygit("#ff966c", "#589ed7", "#82aaff", "#2d3f76", "#c099ff", "#ffc777", "#c53b53", "#c8d3f5", "#2f334d"),
+      _tn_delta("#4b2a3d", "#6b2e43", "#2a4556", "#305f6f", "#e26a75", "#b8db87", "#3b4261"))
+theme("tokyonight-day", "tokyonight", "light", ("tokyonight", "tokyonight-day"), ["tokyonight_day"],
+      "bg=#e1e2e7 bg_dark=#d0d5e3 bg_hl=#c4c8da sel=#b7c1e3 surface=#a8aecb comment=#848cb5 muted=#6172b0 "
+      "fg=#3760bf red=#f52a65 orange=#b15c00 yellow=#8c6c3e green=#587539 cyan=#007197 blue=#2e7de9 "
+      "purple=#9854f1 accent=#2e7de9 author=#007197",
+      "#b4b5b9 #f52a65 #587539 #8c6c3e #2e7de9 #9854f1 #007197 #6172b0 "
+      "#a1a6c5 #ff4774 #5c8524 #a27629 #358aff #a463ff #007ea8 #3760bf",
+      _tn_lazygit("#b15c00", "#4094a3", "#2e7de9", "#b7c1e3", "#9854f1", "#8c6c3e", "#c64343", "#3760bf", "#c4c8da"),
+      _tn_delta("#dababe", "#d59a9d", "#b7ced5", "#95bec7", "#c47981", "#4197a4", "#a8aecb"))
+
+# --- Catppuccin (catppuccin/nvim; generic lazygit/delta mapping == official ports) ---
+family("catppuccin", "catppuccin-mocha", "catppuccin-latte")
+theme("catppuccin-mocha", "catppuccin", "dark", ("catppuccin", "catppuccin-mocha"), ["Catppuccin Mocha"],
+      "bg=#1e1e2e bg_dark=#181825 bg_hl=#313244 sel=#45475a surface=#585b70 comment=#6c7086 muted=#a6adc8 "
+      "fg=#cdd6f4 red=#f38ba8 orange=#fab387 yellow=#f9e2af green=#a6e3a1 cyan=#94e2d5 blue=#89b4fa "
+      "purple=#cba6f7 accent=#89b4fa cursor=#f5e0dc author=#b4befe",
+      "#45475a #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #a6adc8 "
+      "#585b70 #f37799 #89d88b #ebd391 #74a8fc #f2aede #6bd7ca #bac2de")
+theme("catppuccin-macchiato", "catppuccin", "dark", ("catppuccin", "catppuccin-macchiato"), ["Catppuccin Macchiato"],
+      "bg=#24273a bg_dark=#1e2030 bg_hl=#363a4f sel=#494d64 surface=#5b6078 comment=#6e738d muted=#a5adcb "
+      "fg=#cad3f5 red=#ed8796 orange=#f5a97f yellow=#eed49f green=#a6da95 cyan=#8bd5ca blue=#8aadf4 "
+      "purple=#c6a0f6 accent=#8aadf4 cursor=#f4dbd6 author=#b7bdf8",
+      "#494d64 #ed8796 #a6da95 #eed49f #8aadf4 #f5bde6 #8bd5ca #a5adcb "
+      "#5b6078 #ed8796 #a6da95 #eed49f #8aadf4 #f5bde6 #8bd5ca #b8c0e0")
+theme("catppuccin-frappe", "catppuccin", "dark", ("catppuccin", "catppuccin-frappe"), ["Catppuccin Frappe"],
+      "bg=#303446 bg_dark=#292c3c bg_hl=#414559 sel=#51576d surface=#626880 comment=#737994 muted=#a5adce "
+      "fg=#c6d0f5 red=#e78284 orange=#ef9f76 yellow=#e5c890 green=#a6d189 cyan=#81c8be blue=#8caaee "
+      "purple=#ca9ee6 accent=#8caaee cursor=#f2d5cf author=#babbf1",
+      "#51576d #e78284 #a6d189 #e5c890 #8caaee #f4b8e4 #81c8be #a5adce "
+      "#626880 #e78284 #a6d189 #e5c890 #8caaee #f4b8e4 #81c8be #b5bfe2")
+theme("catppuccin-latte", "catppuccin", "light", ("catppuccin", "catppuccin-latte"), ["Catppuccin Latte"],
+      "bg=#eff1f5 bg_dark=#e6e9ef bg_hl=#ccd0da sel=#bcc0cc surface=#acb0be comment=#9ca0b0 muted=#6c6f85 "
+      "fg=#4c4f69 red=#d20f39 orange=#fe640b yellow=#df8e1d green=#40a02b cyan=#179299 blue=#1e66f5 "
+      "purple=#8839ef accent=#1e66f5 cursor=#dc8a78 author=#7287fd",
+      "#5c5f77 #d20f39 #40a02b #df8e1d #1e66f5 #ea76cb #179299 #acb0be "
+      "#6c6f85 #de293e #49af3d #eea02d #456eff #fe85d8 #2d9fa8 #bcc0cc")
+
+# --- Gruvbox (ellisonleao/gruvbox.nvim) ---
+family("gruvbox", "gruvbox-dark", "gruvbox-light")
+theme("gruvbox-dark", "gruvbox", "dark", ("gruvbox", "gruvbox"), ["gruvbox-dark"],
+      "bg=#282828 bg_dark=#1d2021 bg_hl=#3c3836 sel=#504945 surface=#665c54 comment=#928374 muted=#a89984 "
+      "fg=#ebdbb2 red=#fb4934 orange=#fe8019 yellow=#fabd2f green=#b8bb26 cyan=#8ec07c blue=#83a598 "
+      "purple=#d3869b accent=#fabd2f author=#83a598",
+      "#282828 #cc241d #98971a #d79921 #458588 #b16286 #689d6a #a89984 "
+      "#928374 #fb4934 #b8bb26 #fabd2f #83a598 #d3869b #8ec07c #ebdbb2")
+theme("gruvbox-light", "gruvbox", "light", ("gruvbox", "gruvbox"), ["gruvbox-light"],
+      "bg=#fbf1c7 bg_dark=#f2e5bc bg_hl=#ebdbb2 sel=#d5c4a1 surface=#bdae93 comment=#928374 muted=#7c6f64 "
+      "fg=#3c3836 red=#9d0006 orange=#af3a03 yellow=#b57614 green=#79740e cyan=#427b58 blue=#076678 "
+      "purple=#8f3f71 accent=#b57614 author=#076678",
+      "#fbf1c7 #cc241d #98971a #d79921 #458588 #b16286 #689d6a #7c6f64 "
+      "#928374 #9d0006 #79740e #b57614 #076678 #8f3f71 #427b58 #3c3836")
+
+# --- Rosé Pine (rose-pine/neovim) ---
+family("rose-pine", "rose-pine", "rose-pine-dawn")
+theme("rose-pine", "rose-pine", "dark", ("rose-pine", "rose-pine-main"), [],
+      "bg=#191724 bg_dark=#16141f bg_hl=#26233a sel=#403d52 surface=#524f67 comment=#6e6a86 muted=#908caa "
+      "fg=#e0def4 red=#eb6f92 orange=#ebbcba yellow=#f6c177 green=#31748f cyan=#9ccfd8 blue=#9ccfd8 "
+      "purple=#c4a7e7 accent=#ebbcba author=#c4a7e7",
+      "#26233a #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4 "
+      "#6e6a86 #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4")
+theme("rose-pine-moon", "rose-pine", "dark", ("rose-pine", "rose-pine-moon"), [],
+      "bg=#232136 bg_dark=#1f1d30 bg_hl=#393552 sel=#44415a surface=#56526e comment=#6e6a86 muted=#908caa "
+      "fg=#e0def4 red=#eb6f92 orange=#ea9a97 yellow=#f6c177 green=#3e8fb0 cyan=#9ccfd8 blue=#9ccfd8 "
+      "purple=#c4a7e7 accent=#ea9a97 author=#c4a7e7",
+      "#393552 #eb6f92 #3e8fb0 #f6c177 #9ccfd8 #c4a7e7 #ea9a97 #e0def4 "
+      "#6e6a86 #eb6f92 #3e8fb0 #f6c177 #9ccfd8 #c4a7e7 #ea9a97 #e0def4")
+theme("rose-pine-dawn", "rose-pine", "light", ("rose-pine", "rose-pine-dawn"), [],
+      "bg=#faf4ed bg_dark=#f4ede8 bg_hl=#f2e9e1 sel=#dfdad9 surface=#cecacd comment=#9893a5 muted=#797593 "
+      "fg=#575279 red=#b4637a orange=#d7827e yellow=#ea9d34 green=#286983 cyan=#56949f blue=#56949f "
+      "purple=#907aa9 accent=#d7827e author=#907aa9",
+      "#f2e9e1 #b4637a #286983 #ea9d34 #56949f #907aa9 #d7827e #575279 "
+      "#9893a5 #b4637a #286983 #ea9d34 #56949f #907aa9 #d7827e #575279")
+
+# --- Everforest, medium (sainnhe/everforest) ---
+family("everforest", "everforest-dark", "everforest-light")
+theme("everforest-dark", "everforest", "dark", ("everforest", "everforest"), [],
+      "bg=#2d353b bg_dark=#232a2e bg_hl=#343f44 sel=#475258 surface=#4f585e comment=#859289 muted=#9da9a0 "
+      "fg=#d3c6aa red=#e67e80 orange=#e69875 yellow=#dbbc7f green=#a7c080 cyan=#83c092 blue=#7fbbb3 "
+      "purple=#d699b6 accent=#a7c080 author=#7fbbb3",
+      "#475258 #e67e80 #a7c080 #dbbc7f #7fbbb3 #d699b6 #83c092 #d3c6aa "
+      "#475258 #e67e80 #a7c080 #dbbc7f #7fbbb3 #d699b6 #83c092 #d3c6aa")
+theme("everforest-light", "everforest", "light", ("everforest", "everforest"), [],
+      "bg=#fdf6e3 bg_dark=#efebd4 bg_hl=#f4f0d9 sel=#e6e2cc surface=#bdc3af comment=#939f91 muted=#829181 "
+      "fg=#5c6a72 red=#f85552 orange=#f57d26 yellow=#dfa000 green=#8da101 cyan=#35a77c blue=#3a94c5 "
+      "purple=#df69ba accent=#8da101 author=#3a94c5",
+      "#5c6a72 #f85552 #8da101 #dfa000 #3a94c5 #df69ba #35a77c #e6e2cc "
+      "#5c6a72 #f85552 #8da101 #dfa000 #3a94c5 #df69ba #35a77c #e6e2cc")
+
+# --- Ayu (Shatur/neovim-ayu) ---
+family("ayu", "ayu-dark", "ayu-light")
+theme("ayu-dark", "ayu", "dark", ("ayu", "ayu-dark"), [],
+      "bg=#0b0e14 bg_dark=#05070a bg_hl=#131721 sel=#1b3a5b surface=#3c414a comment=#636a72 muted=#8a8986 "
+      "fg=#bfbdb6 red=#f07178 orange=#ff8f40 yellow=#ffb454 green=#aad94c cyan=#95e6cb blue=#59c2ff "
+      "purple=#d2a6ff accent=#e6b450 author=#39bae6")
+theme("ayu-mirage", "ayu", "dark", ("ayu", "ayu-mirage"), [],
+      "bg=#1f2430 bg_dark=#1c212b bg_hl=#2a303c sel=#274364 surface=#444a55 comment=#6c7a8b muted=#9a9a95 "
+      "fg=#cccac2 red=#f28779 orange=#ffad66 yellow=#ffd173 green=#d5ff80 cyan=#95e6cb blue=#73d0ff "
+      "purple=#dfbfff accent=#ffcc66 author=#5ccfe6")
+theme("ayu-light", "ayu", "light", ("ayu", "ayu-light"), [],
+      "bg=#f8f9fa bg_dark=#f0f1f2 bg_hl=#e7eaed sel=#d3e1f5 surface=#cccfd3 comment=#abadb1 muted=#8a9199 "
+      "fg=#5c6166 red=#f07171 orange=#fa8d3e yellow=#f2ae49 green=#86b300 cyan=#4cbf99 blue=#399ee6 "
+      "purple=#a37acc accent=#ffaa33 author=#55b4d4")
+
+# --- GitHub default (projekt0n/github-nvim-theme) ---
+family("github", "github-dark", "github-light")
+theme("github-dark", "github", "dark", ("github", "github_dark_default"), [],
+      "bg=#0d1117 bg_dark=#010409 bg_hl=#161b22 sel=#1f3b5c surface=#30363d comment=#6e7681 muted=#8b949e "
+      "fg=#e6edf3 red=#ff7b72 orange=#ffa657 yellow=#d29922 green=#3fb950 cyan=#39c5cf blue=#58a6ff "
+      "purple=#bc8cff accent=#58a6ff author=#d2a8ff",
+      "#484f58 #ff7b72 #3fb950 #d29922 #58a6ff #bc8cff #39c5cf #b1bac4 "
+      "#6e7681 #ffa198 #56d364 #e3b341 #79c0ff #d2a8ff #56d4dd #ffffff")
+theme("github-light", "github", "light", ("github", "github_light_default"), ["GitHub"],
+      "bg=#ffffff bg_dark=#f6f8fa bg_hl=#eaeef2 sel=#c8e1ff surface=#d0d7de comment=#6e7781 muted=#57606a "
+      "fg=#1f2328 red=#cf222e orange=#bc4c00 yellow=#9a6700 green=#1a7f37 cyan=#1b7c83 blue=#0969da "
+      "purple=#8250df accent=#0969da author=#8250df",
+      "#24292f #cf222e #116329 #4d2d00 #0969da #8250df #1b7c83 #6e7781 "
+      "#57606a #a40e26 #1a7f37 #633c01 #218bff #a475f9 #3192aa #8c959f")
+
+# --- One Dark / One Light (olimorris/onedarkpro.nvim) ---
+family("onedark", "onedark", "onelight")
+theme("onedark", "onedark", "dark", ("onedarkpro", "onedark"), ["OneHalfDark"],
+      "bg=#282c34 bg_dark=#21252b bg_hl=#2c313a sel=#3e4451 surface=#4b5263 comment=#5c6370 muted=#828997 "
+      "fg=#abb2bf red=#e06c75 orange=#d19a66 yellow=#e5c07b green=#98c379 cyan=#56b6c2 blue=#61afef "
+      "purple=#c678dd accent=#61afef author=#c678dd",
+      "#454c59 #e06c75 #98c379 #e5c07b #61afef #c678dd #56b6c2 #abb2bf "
+      "#767676 #e06c75 #98c379 #e5c07b #61afef #c678dd #56b6c2 #abb2bf")
+theme("onelight", "onedark", "light", ("onedarkpro", "onelight"), ["OneHalfLight"],
+      "bg=#fafafa bg_dark=#f0f0f0 bg_hl=#e5e5e6 sel=#d4d4d6 surface=#c2c2c3 comment=#a0a1a7 muted=#696c77 "
+      "fg=#383a42 red=#e45649 orange=#986801 yellow=#c18401 green=#50a14f cyan=#0184bc blue=#4078f2 "
+      "purple=#a626a4 accent=#4078f2 author=#a626a4",
+      "#383a42 #e45649 #50a14f #c18401 #4078f2 #a626a4 #0184bc #a0a1a7 "
+      "#696c77 #e45649 #50a14f #c18401 #4078f2 #a626a4 #0184bc #fafafa")
+
+# --- Solarized (maxmx03/solarized.nvim) ---
+family("solarized", "solarized-dark", "solarized-light")
+theme("solarized-dark", "solarized", "dark", ("solarized", "solarized"), ["Solarized (dark)"],
+      "bg=#002b36 bg_dark=#00212b bg_hl=#073642 sel=#274642 surface=#586e75 comment=#586e75 muted=#657b83 "
+      "fg=#839496 red=#dc322f orange=#cb4b16 yellow=#b58900 green=#859900 cyan=#2aa198 blue=#268bd2 "
+      "purple=#6c71c4 accent=#268bd2 author=#d33682",
+      "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
+      "#586e75 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
+theme("solarized-light", "solarized", "light", ("solarized", "solarized"), ["Solarized (light)"],
+      "bg=#fdf6e3 bg_dark=#eee8d5 bg_hl=#e6dfcb sel=#d9d2c2 surface=#93a1a1 comment=#93a1a1 muted=#839496 "
+      "fg=#657b83 red=#dc322f orange=#cb4b16 yellow=#b58900 green=#859900 cyan=#2aa198 blue=#268bd2 "
+      "purple=#6c71c4 accent=#268bd2 author=#d33682",
+      "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
+      "#657b83 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
+
+# --- Night Owl / Light Owl (oxfist/night-owl.nvim; Light Owl has no plugin -> mini.base16) ---
+family("night-owl", "night-owl", "light-owl")
+theme("night-owl", "night-owl", "dark", ("night-owl", "night-owl"), [],
+      "bg=#011627 bg_dark=#010e1a bg_hl=#0b2942 sel=#1d3b53 surface=#234d70 comment=#637777 muted=#7e97ac "
+      "fg=#d6deeb red=#ef5350 orange=#f78c6c yellow=#ecc48d green=#addb67 cyan=#7fdbca blue=#82aaff "
+      "purple=#c792ea accent=#82aaff author=#c792ea",
+      "#1d3b53 #ef5350 #22da6e #addb67 #82aaff #c792ea #21c7a8 #ffffff "
+      "#575656 #ef5350 #22da6e #ffeb95 #82aaff #c792ea #7fdbca #ffffff")
+theme("light-owl", "night-owl", "light", None, [],
+      "bg=#fbfbfb bg_dark=#f0f0f0 bg_hl=#e8ebed sel=#e0e7ea surface=#c9cdd2 comment=#989fb1 muted=#697098 "
+      "fg=#403f53 red=#de3d3b orange=#c96765 yellow=#daaa01 green=#08916a cyan=#0c969b blue=#4876d6 "
+      "purple=#994cc3 accent=#4876d6 author=#994cc3",
+      "#403f53 #de3d3b #08916a #e0af02 #288ed7 #d6438a #2aa298 #f0f0f0 "
+      "#403f53 #de3d3b #08916a #daaa01 #288ed7 #d6438a #2aa298 #f0f0f0")
+
+# --- Monokai (loctvl842/monokai-pro.nvim: classic / pro / light filters) ---
+family("monokai", "monokai", "monokai-pro-light")
+theme("monokai", "monokai", "dark", ("monokai-pro", "monokai-pro-classic"), ["Monokai Extended"],
+      "bg=#272822 bg_dark=#1d1e19 bg_hl=#3b3c35 sel=#49483e surface=#57584f comment=#6e7066 muted=#919288 "
+      "fg=#fdfff1 red=#f92672 orange=#fd971f yellow=#e6db74 green=#a6e22e cyan=#66d9ef blue=#66d9ef "
+      "purple=#ae81ff accent=#a6e22e author=#ae81ff",
+      "#3b3c35 #f92672 #a6e22e #f4bf75 #66d9ef #ae81ff #a1efe4 #f8f8f2 "
+      "#75715e #f92672 #a6e22e #f4bf75 #66d9ef #ae81ff #a1efe4 #f9f8f5")
+theme("monokai-pro", "monokai", "dark", ("monokai-pro", "monokai-pro"), [],
+      "bg=#2d2a2e bg_dark=#221f22 bg_hl=#403e41 sel=#5b595c surface=#5b595c comment=#727072 muted=#939293 "
+      "fg=#fcfcfa red=#ff6188 orange=#fc9867 yellow=#ffd866 green=#a9dc76 cyan=#78dce8 blue=#78dce8 "
+      "purple=#ab9df2 accent=#ffd866 author=#ab9df2",
+      "#403e41 #ff6188 #a9dc76 #ffd866 #78dce8 #ab9df2 #78dce8 #fcfcfa "
+      "#727072 #ff6188 #a9dc76 #ffd866 #78dce8 #ab9df2 #78dce8 #fcfcfa")
+theme("monokai-pro-light", "monokai", "light", ("monokai-pro", "monokai-pro-light"), [],
+      "bg=#faf4f2 bg_dark=#ede7e5 bg_hl=#e6e0de sel=#d3cdcc surface=#bfb9ba comment=#a59fa0 muted=#706b6e "
+      "fg=#29242a red=#e14775 orange=#e16032 yellow=#cc7a0a green=#269d69 cyan=#1c8ca8 blue=#1c8ca8 "
+      "purple=#7058be accent=#cc7a0a author=#7058be",
+      "#29242a #e14775 #269d69 #cc7a0a #1c8ca8 #7058be #1c8ca8 #d3cdcc "
+      "#706b6e #e14775 #269d69 #cc7a0a #1c8ca8 #7058be #1c8ca8 #ede7e5")
+
+# --- Kanagawa (rebelot/kanagawa.nvim) ---
+family("kanagawa", "kanagawa-wave", "kanagawa-lotus")
+theme("kanagawa-wave", "kanagawa", "dark", ("kanagawa", "kanagawa-wave"), [],
+      "bg=#1f1f28 bg_dark=#16161d bg_hl=#2a2a37 sel=#223249 surface=#54546d comment=#727169 muted=#c8c093 "
+      "fg=#dcd7ba red=#e46876 orange=#ffa066 yellow=#e6c384 green=#98bb6c cyan=#7aa89f blue=#7e9cd8 "
+      "purple=#957fb8 accent=#7e9cd8 author=#d27e99",
+      "#090618 #c34043 #76946a #c0a36e #7e9cd8 #957fb8 #6a9589 #c8c093 "
+      "#727169 #e82424 #98bb6c #e6c384 #7fb4ca #938aa9 #7aa89f #dcd7ba")
+theme("kanagawa-dragon", "kanagawa", "dark", ("kanagawa", "kanagawa-dragon"), [],
+      "bg=#181616 bg_dark=#12120f bg_hl=#282727 sel=#223249 surface=#625e5a comment=#737c73 muted=#a6a69c "
+      "fg=#c5c9c5 red=#c4746e orange=#b6927b yellow=#c4b28a green=#87a987 cyan=#8ea4a2 blue=#8ba4b0 "
+      "purple=#8992a7 accent=#8ba4b0 author=#a292a3",
+      "#0d0c0c #c4746e #8a9a7b #c4b28a #8ba4b0 #a292a3 #8ea4a2 #c8c093 "
+      "#a6a69c #e46876 #87a987 #e6c384 #7fb4ca #938aa9 #7aa89f #c5c9c5")
+theme("kanagawa-lotus", "kanagawa", "light", ("kanagawa", "kanagawa-lotus"), [],
+      "bg=#f2ecbc bg_dark=#e5ddb0 bg_hl=#e7dba0 sel=#c9cbd1 surface=#c7bf96 comment=#8a8980 muted=#716e61 "
+      "fg=#545464 red=#c84053 orange=#cc6d00 yellow=#77713f green=#6f894e cyan=#597b75 blue=#4d699b "
+      "purple=#624c83 accent=#4d699b author=#b35b79",
+      "#1f1f28 #c84053 #6f894e #77713f #4d699b #b35b79 #597b75 #545464 "
+      "#8a8980 #d7474b #6e915f #836f4a #6693bf #624c83 #5e857a #43436c")
+
+# ---------------------------------------------------------------------------
+# Colour helpers
+# ---------------------------------------------------------------------------
+
+
+def _rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def mix(a, b, t):
+    """t of colour a over (1-t) of colour b."""
+    ra, rb = _rgb(a), _rgb(b)
+    return "#%02x%02x%02x" % tuple(round(x * t + y * (1 - t)) for x, y in zip(ra, rb))
+
+
+def ansi16(t):
+    if t["ansi"]:
+        return t["ansi"]
+    p = t["p"]
+    base = [p["red"], p["green"], p["yellow"], p["blue"], p["purple"], p["cyan"]]
+    if t["appearance"] == "dark":
+        return [p["bg_hl"]] + base + [p["muted"], p["comment"]] + base + [p["fg"]]
+    return [p["fg"]] + base + [p["surface"], p["comment"]] + base + [p["bg_dark"]]
+
+
+# ---------------------------------------------------------------------------
+# File helpers
+# ---------------------------------------------------------------------------
+
+CHANGED = []
+WARNINGS = []
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def backup_once(path):
+    """Keep one copy of a file we are about to replace for the first time."""
+    bak = path + ".bak-theme"
+    if os.path.exists(path) and not os.path.exists(bak):
+        shutil.copy2(path, bak)
+
+
+def write(path, content, label=None):
+    if os.path.exists(path) and read(path) == content:
+        return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    backup_once(path)
+    tmp = path + ".tmp-theme"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(content)
+    os.replace(tmp, path)
+    CHANGED.append(label or path.replace(HOME, "~"))
+    return True
+
+
+def write_json(path, data, label=None):
+    return write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n", label)
+
+
+def have(cmd):
+    return shutil.which(cmd) is not None
+
+
+# ---------------------------------------------------------------------------
+# herdr-app
+# ---------------------------------------------------------------------------
+HERDR = os.path.join(XDG, "herdr-app")
+
+
+def herdr_theme(t):
+    p = t["p"]
+    return {
+        "background": p["bg"], "foreground": p["fg"], "selection": p["sel"],
+        "cursor": p.get("cursor", p["fg"]), "ansi": ansi16(t),
+        "colors": {
+            "canvas": p["bg_dark"], "chrome": p["bg_dark"], "surface": p["bg"],
+            "popover": p["bg_dark"], "raised": p["bg_hl"], "hover": p["bg_hl"],
+            "selected": p["sel"], "border": p["bg_hl"], "input": p["surface"],
+            "muted": p["muted"], "dim": p["comment"], "accent": p["accent"],
+            "accent_foreground": p["bg"], "solid": p["accent"], "solid_foreground": p["bg"],
+            "working": p["yellow"], "blocked": p["red"], "done": p["green"],
+            "idle": p["comment"], "unknown": p["comment"], "glow": p["accent"],
+        },
+    }
+
+
+def apply_herdr(dark, light):
+    if not os.path.isdir(HERDR):
+        WARNINGS.append("herdr-app: ~/.config/herdr-app not found, skipped")
+        return
+    for t in (dark, light):
+        write_json(os.path.join(HERDR, "themes", t["name"] + ".json"), herdr_theme(t))
+    pair = {"light": light["name"], "dark": dark["name"]}
+    for rel in ("settings.json", os.path.join("layouts", "terminals-edited.json")):
+        path = os.path.join(HERDR, rel)
+        if not os.path.exists(path):
+            continue
+        data = json.loads(read(path))
+        if data.get("theme") != pair:
+            data["theme"] = pair
+            write_json(path, data)
+
+
+# ---------------------------------------------------------------------------
+# pi
+# ---------------------------------------------------------------------------
+PI = os.path.join(HOME, ".pi", "agent")
+
+
+def pi_theme(t):
+    p = t["p"]
+    bg = p["bg"]
+    c = {
+        "accent": p["accent"], "border": p["blue"], "borderAccent": p["cyan"],
+        "borderMuted": p["surface"], "success": p["green"], "error": p["red"],
+        "warning": p["yellow"], "muted": p["muted"], "dim": p["comment"], "text": p["fg"],
+        "thinkingText": p["comment"], "selectedBg": p["sel"],
+        "scrollbarTrack": p["bg_hl"], "scrollbarThumb": p["comment"],
+        "searchMatchBg": mix(p["yellow"], bg, 0.3), "searchMatchText": p["fg"],
+        "userMessageBg": p["bg_hl"], "userMessageText": p["fg"],
+        "customMessageBg": mix(p["purple"], bg, 0.15), "customMessageText": p["fg"],
+        "customMessageLabel": p["purple"],
+        "toolPendingBg": p["bg_hl"], "toolSuccessBg": mix(p["green"], bg, 0.15),
+        "toolErrorBg": mix(p["red"], bg, 0.15), "toolTitle": p["fg"], "toolOutput": p["muted"],
+        "mdHeading": p["orange"], "mdLink": p["blue"], "mdLinkUrl": p["comment"],
+        "mdCode": p["cyan"], "mdCodeBlock": p["green"], "mdCodeBlockBorder": p["comment"],
+        "mdQuote": p["muted"], "mdQuoteBorder": p["comment"], "mdHr": p["comment"],
+        "mdListBullet": p["purple"], "toolDiffAdded": p["green"], "toolDiffRemoved": p["red"],
+        "toolDiffContext": p["comment"], "syntaxComment": p["comment"],
+        "syntaxKeyword": p["purple"], "syntaxFunction": p["blue"], "syntaxVariable": p["fg"],
+        "syntaxString": p["green"], "syntaxNumber": p["orange"], "syntaxType": p["yellow"],
+        "syntaxOperator": p["cyan"], "syntaxPunctuation": p["muted"],
+        "thinkingOff": p["surface"], "thinkingMinimal": p["comment"], "thinkingLow": p["blue"],
+        "thinkingMedium": p["cyan"], "thinkingHigh": p["purple"], "thinkingXhigh": p["orange"],
+        "thinkingMax": p["red"], "bashMode": p["green"],
+    }
+    return {
+        "$schema": "https://pi.dev/schemas/theme.schema.json",
+        "name": t["name"], "appearance": t["appearance"], "colors": c,
+        "export": {"pageBg": p["bg_dark"], "cardBg": bg, "infoBg": p["bg_hl"]},
+    }
+
+
+def apply_pi(dark, light):
+    settings = os.path.join(PI, "settings.json")
+    if not os.path.exists(settings):
+        WARNINGS.append("pi: ~/.pi/agent/settings.json not found, skipped")
+        return
+    for t in (dark, light):
+        write_json(os.path.join(PI, "themes", t["name"] + ".json"), pi_theme(t))
+    data = json.loads(read(settings))
+    want = "%s/%s" % (light["name"], dark["name"])
+    if data.get("theme") != want:
+        data["theme"] = want
+        write_json(settings, data)
+
+
+# ---------------------------------------------------------------------------
+# bat / tmTheme (syntax highlighting for delta and yazi previews)
+# ---------------------------------------------------------------------------
+
+
+def tmtheme(t):
+    p = t["p"]
+    scopes = [
+        ("Comment", "comment, punctuation.definition.comment", p["comment"], "italic"),
+        ("String", "string, punctuation.definition.string", p["green"], ""),
+        ("Number / constant", "constant.numeric, constant.language, constant.character, constant.other, support.constant", p["orange"], ""),
+        ("Keyword", "keyword, storage, storage.type, storage.modifier", p["purple"], ""),
+        ("Operator", "keyword.operator", p["cyan"], ""),
+        ("Function", "entity.name.function, support.function, meta.function-call, variable.function", p["blue"], ""),
+        ("Type", "entity.name.type, entity.name.class, support.type, support.class, entity.other.inherited-class", p["yellow"], ""),
+        ("Variable", "variable, variable.other", p["fg"], ""),
+        ("Parameter", "variable.parameter", p["orange"], "italic"),
+        ("Tag", "entity.name.tag", p["red"], ""),
+        ("Attribute", "entity.other.attribute-name", p["yellow"], ""),
+        ("Punctuation", "punctuation, meta.brace", p["muted"], ""),
+        ("Heading", "markup.heading, entity.name.section", p["blue"], "bold"),
+        ("Bold", "markup.bold", p["orange"], "bold"),
+        ("Italic", "markup.italic", p["purple"], "italic"),
+        ("Link", "markup.underline.link, string.other.link", p["cyan"], ""),
+        ("Inserted", "markup.inserted", p["green"], ""),
+        ("Deleted", "markup.deleted", p["red"], ""),
+        ("Changed", "markup.changed", p["yellow"], ""),
+        ("Diff header", "meta.diff.header, meta.diff.range", p["purple"], ""),
+        ("Invalid", "invalid", p["red"], ""),
+    ]
+
+    def entry(name, scope, fg, style):
+        st = "<key>fontStyle</key><string>%s</string>" % style if style else ""
+        return ("<dict><key>name</key><string>%s</string><key>scope</key><string>%s</string>"
+                "<key>settings</key><dict><key>foreground</key><string>%s</string>%s</dict></dict>"
+                % (name, scope, fg, st))
+
+    glob = {
+        "background": p["bg"], "foreground": p["fg"], "caret": p.get("cursor", p["fg"]),
+        "selection": p["sel"], "lineHighlight": p["bg_hl"], "invisibles": p["surface"],
+        "gutterForeground": p["comment"],
+    }
+    g = "".join("<key>%s</key><string>%s</string>" % kv for kv in glob.items())
+    body = "\n".join(entry(*s) for s in scopes)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+            '<!-- Generated by `theme` from the %s palette. -->\n'
+            '<plist version="1.0"><dict><key>name</key><string>ts-%s</string><key>settings</key><array>\n'
+            '<dict><key>settings</key><dict>%s</dict></dict>\n%s\n</array></dict></plist>\n'
+            % (t["name"], t["name"], g, body))
+
+
+_syntax_themes = None
+
+
+def syntax_themes():
+    global _syntax_themes
+    if _syntax_themes is None:
+        _syntax_themes = set()
+        if have("delta"):
+            out = subprocess.run(["delta", "--list-syntax-themes"], capture_output=True, text=True).stdout
+            _syntax_themes = {line.split("\t", 1)[1] for line in out.splitlines() if "\t" in line}
+    return _syntax_themes
+
+
+def bat_dir():
+    if have("bat"):
+        out = subprocess.run(["bat", "--config-dir"], capture_output=True, text=True).stdout.strip()
+        if out:
+            return out
+    return os.path.join(XDG, "bat")
+
+
+def syntax_theme_for(t):
+    """Official bat theme if delta knows it, else a generated tmTheme (needs bat)."""
+    for name in t["bat"]:
+        if name in syntax_themes():
+            return name
+    if not have("bat"):
+        return "ansi"
+    name = "ts-" + t["name"]
+    path = os.path.join(bat_dir(), "themes", name + ".tmTheme")
+    if write(path, tmtheme(t)) or name not in syntax_themes():
+        subprocess.run(["bat", "cache", "--build"], capture_output=True)
+        globals()["_syntax_themes"] = None
+    return name
+
+
+# ---------------------------------------------------------------------------
+# delta (used by lazygit)
+# ---------------------------------------------------------------------------
+DELTA_FILE = os.path.join(XDG, "delta", "lazygit.gitconfig")
+
+
+def delta_section(slot, t):
+    p, o = t["p"], t["delta"]
+    bg = p["bg"]
+    d = {
+        "minus": o.get("minus", mix(p["red"], bg, 0.20)),
+        "minus_emph": o.get("minus_emph", mix(p["red"], bg, 0.35)),
+        "plus": o.get("plus", mix(p["green"], bg, 0.20)),
+        "plus_emph": o.get("plus_emph", mix(p["green"], bg, 0.35)),
+        "ln_minus": o.get("ln_minus", p["red"]), "ln_plus": o.get("ln_plus", p["green"]),
+        "ln_zero": o.get("ln_zero", p["comment"]),
+    }
+    b = "bold " if o.get("bold", True) else ""
+    rows = [
+        (t["appearance"], "true"),
+        ("syntax-theme", syntax_theme_for(t)),
+        ("minus-style", 'syntax "%s"' % d["minus"]),
+        ("minus-non-emph-style", 'syntax "%s"' % d["minus"]),
+        ("minus-emph-style", '%ssyntax "%s"' % (b, d["minus_emph"])),
+        ("minus-empty-line-marker-style", 'syntax "%s"' % d["minus"]),
+        ("line-numbers-minus-style", '%s"%s"' % (b, d["ln_minus"])),
+        ("plus-style", 'syntax "%s"' % d["plus"]),
+        ("plus-non-emph-style", 'syntax "%s"' % d["plus"]),
+        ("plus-emph-style", '%ssyntax "%s"' % (b, d["plus_emph"])),
+        ("plus-empty-line-marker-style", 'syntax "%s"' % d["plus"]),
+        ("line-numbers-plus-style", '%s"%s"' % (b, d["ln_plus"])),
+        ("line-numbers-zero-style", '"%s"' % d["ln_zero"]),
+    ]
+    return '[delta "%s"]  # %s\n' % (slot, t["name"]) + "".join("  %-30s = %s\n" % r for r in rows)
+
+
+def apply_delta(dark, light):
+    content = ("# Generated by `theme`; rerun it instead of editing.\n"
+               "# lazygit: delta --config %s --features {{colorScheme}}\n\n" % DELTA_FILE.replace(HOME, "~")
+               + delta_section("dark", dark) + "\n" + delta_section("light", light))
+    write(DELTA_FILE, content)
+
+
+# ---------------------------------------------------------------------------
+# lazygit
+# ---------------------------------------------------------------------------
+LG_BEGIN = "  # >>> theme (generated by `theme`; edits here are overwritten)"
+LG_END = "  # <<< theme"
+
+
+def lazygit_config_path():
+    if os.environ.get("LG_CONFIG_FILE"):
+        return os.environ["LG_CONFIG_FILE"].split(",")[0]
+    if os.environ.get("XDG_CONFIG_HOME"):
+        return os.path.join(os.environ["XDG_CONFIG_HOME"], "lazygit", "config.yml")
+    return os.path.join(HOME, "Library", "Application Support", "lazygit", "config.yml")
+
+
+def lazygit_colors(t):
+    p = t["p"]
+    c = {
+        "activeBorderColor": [p["accent"], "bold"], "inactiveBorderColor": [p["muted"]],
+        "searchingActiveBorderColor": [p["yellow"]], "optionsTextColor": [p["accent"]],
+        "selectedLineBgColor": [p["bg_hl"]], "inactiveViewSelectedLineBgColor": [p["comment"]],
+        "cherryPickedCommitFgColor": [p["accent"]], "cherryPickedCommitBgColor": [p["sel"]],
+        "markedBaseCommitFgColor": [p["accent"]], "markedBaseCommitBgColor": [p["yellow"]],
+        "unstagedChangesColor": [p["red"]], "defaultFgColor": [p["fg"]],
+    }
+    c.update(t["lazygit"])
+    return c
+
+
+def lazygit_block(dark, light):
+    out = [LG_BEGIN]
+    for key, t in (("darkTheme", dark), ("lightTheme", light)):
+        out.append("  %s: # %s" % (key, t["name"]))
+        for k, vals in lazygit_colors(t).items():
+            out.append("    %s:" % k)
+            out.extend("      - '%s'" % v for v in vals)
+        out.append("    authorColors:")
+        out.append("      '*': '%s'" % t["p"].get("author", t["p"]["purple"]))
+    out.append(LG_END)
+    return out
+
+
+def apply_lazygit(dark, light):
+    path = lazygit_config_path()
+    lines = read(path).splitlines() if os.path.exists(path) else []
+    # 1. drop a previous generated block
+    if LG_BEGIN in lines:
+        a, b = lines.index(LG_BEGIN), lines.index(LG_END)
+        lines = lines[:a] + lines[b + 1:]
+    # 2. drop hand-written gui.theme / darkTheme / lightTheme blocks (+ their comment lines)
+    out, i = [], 0
+    while i < len(lines):
+        if re.match(r"^  (theme|darkTheme|lightTheme):", lines[i]):
+            while out and re.match(r"^  #", out[-1]):
+                out.pop()
+            i += 1
+            while i < len(lines) and (lines[i].startswith("   ") or not lines[i].strip()):
+                i += 1
+            continue
+        out.append(lines[i])
+        i += 1
+    lines = out
+    # 3. insert at the end of the gui: section
+    block = lazygit_block(dark, light)
+    if "gui:" in lines:
+        g = lines.index("gui:") + 1
+        while g < len(lines) and (lines[g].startswith(" ") or not lines[g].strip()):
+            g += 1
+        while g > 0 and not lines[g - 1].strip():
+            g -= 1
+        lines = lines[:g] + block + lines[g:]
+    else:
+        lines = lines + ["", "gui:"] + block
+    write(path, "\n".join(lines) + "\n", "lazygit config.yml")
+    text = "\n".join(lines)
+    if "lazygit.gitconfig" not in text:
+        WARNINGS.append(
+            "lazygit: config.yml has no delta command using %s. Make lazygit's delta pager run:\n"
+            "    delta --config %s --features {{colorScheme}} --paging=never"
+            % (DELTA_FILE.replace(HOME, "~"), DELTA_FILE))
+
+
+# ---------------------------------------------------------------------------
+# yazi
+# ---------------------------------------------------------------------------
+YAZI = os.path.join(XDG, "yazi")
+
+
+def yazi_flavor(t):
+    p = t["p"]
+    on = p["bg_dark"]
+    s = lambda **kw: "{ " + ", ".join(
+        '%s = %s' % (k, ("true" if v is True else '"%s"' % v)) for k, v in kw.items()) + " }"
+    return """# Generated by `theme` from the {name} palette.
+[mgr]
+cwd = {cwd}
+find_keyword  = {fk}
+find_position = {fp}
+marker_copied   = {mc}
+marker_cut      = {mx}
+marker_marked   = {mm}
+marker_selected = {ms}
+count_copied   = {cc}
+count_cut      = {cx}
+count_selected = {cs}
+border_symbol = "│"
+border_style  = {bs}
+
+[indicator]
+parent  = {ind}
+current = {ind}
+preview = {ind}
+padding = {{ open = "", close = "" }}
+
+[tabs]
+active   = {ta}
+inactive = {ti}
+
+[mode]
+normal_main = {nm}
+normal_alt  = {na}
+select_main = {sm}
+select_alt  = {sa}
+unset_main  = {um}
+unset_alt   = {ua}
+
+[status]
+overall   = {ov}
+sep_left  = {{ open = "", close = "" }}
+sep_right = {{ open = "", close = "" }}
+progress_label  = {pl}
+progress_normal = {pn}
+progress_error  = {pe}
+perm_type  = {{ fg = "{blue}" }}
+perm_read  = {{ fg = "{yellow}" }}
+perm_write = {{ fg = "{red}" }}
+perm_exec  = {{ fg = "{green}" }}
+perm_sep   = {{ fg = "{comment}" }}
+
+[pick]
+border   = {bs}
+active   = {act}
+inactive = {{ fg = "{fg}" }}
+
+[input]
+border   = {{ fg = "{accent}" }}
+title    = {{ fg = "{accent}" }}
+value    = {{ fg = "{purple}" }}
+selected = {{ bg = "{sel}" }}
+
+[cmp]
+border   = {{ fg = "{accent}" }}
+active   = {act}
+inactive = {{ fg = "{fg}" }}
+
+[tasks]
+border  = {bs}
+title   = {{ fg = "{accent}" }}
+hovered = {act}
+
+[which]
+cols            = 3
+mask            = {{ bg = "{bg_dark}" }}
+cand            = {{ fg = "{cyan}" }}
+rest            = {{ fg = "{blue}" }}
+desc            = {{ fg = "{purple}" }}
+separator       = " ➜ "
+separator_style = {{ fg = "{comment}" }}
+
+[confirm]
+border  = {{ fg = "{accent}" }}
+title   = {{ fg = "{accent}" }}
+btn_yes = {{ bg = "{sel}" }}
+
+[spot]
+border = {bs}
+title  = {{ fg = "{accent}" }}
+
+[notify]
+title_info  = {{ fg = "{blue}" }}
+title_warn  = {{ fg = "{yellow}" }}
+title_error = {{ fg = "{red}" }}
+
+[help]
+chord   = {{ fg = "{green}" }}
+action  = {{ fg = "{purple}" }}
+hovered = {{ bg = "{bg_hl}" }}
+
+[filetype]
+rules = [
+  {{ mime = "image/*", fg = "{yellow}" }},
+  {{ mime = "{{audio,video}}/*", fg = "{purple}" }},
+  {{ mime = "application/*zip", fg = "{red}" }},
+  {{ mime = "application/x-{{tar,bzip*,7z-compressed,xz,rar}}", fg = "{red}" }},
+  {{ mime = "application/{{pdf,doc,rtf,vnd.*}}", fg = "{cyan}" }},
+  {{ url = "*", is = "orphan", bg = "{red}" }},
+  {{ url = "*", is = "exec", fg = "{green}" }},
+  {{ url = "*/", fg = "{blue}" }},
+  {{ url = "*", fg = "{fg}" }},
+]
+""".format(
+        name=t["name"], cwd=s(fg=p["muted"], italic=True),
+        fk=s(fg=on, bg=p["orange"], bold=True), fp=s(fg=p["cyan"], bg=mix(p["cyan"], p["bg"], 0.15), bold=True),
+        mc=s(fg=p["green"], bg=p["green"]), mx=s(fg=p["red"], bg=p["red"]),
+        mm=s(fg=p["purple"], bg=p["purple"]), ms=s(fg=p["blue"], bg=p["blue"]),
+        cc=s(fg=on, bg=p["green"]), cx=s(fg=on, bg=p["red"]), cs=s(fg=on, bg=p["blue"]),
+        bs=s(fg=p["surface"]), ind=s(bg=p["bg_hl"]),
+        ta=s(fg=on, bg=p["accent"]), ti=s(fg=p["accent"], bg=p["bg_hl"]),
+        nm=s(fg=on, bg=p["accent"], bold=True), na=s(fg=p["accent"], bg=p["bg_hl"]),
+        sm=s(fg=on, bg=p["purple"], bold=True), sa=s(fg=p["purple"], bg=p["bg_hl"]),
+        um=s(fg=on, bg=p["red"], bold=True), ua=s(fg=p["red"], bg=p["bg_hl"]),
+        ov=s(fg=p["fg"], bg=p["bg_dark"]), pl=s(fg=p["fg"], bold=True),
+        pn=s(fg=p["accent"], bg=p["bg_hl"]), pe=s(fg=p["red"], bg=p["bg_hl"]),
+        act=s(fg=p["fg"], bg=p["sel"]), **p)
+
+
+def apply_yazi(dark, light):
+    if not os.path.isdir(YAZI):
+        WARNINGS.append("yazi: ~/.config/yazi not found, skipped")
+        return
+    flavors = os.path.join(YAZI, "flavors")
+    keep = set()
+    for t in (dark, light):
+        d = os.path.join(flavors, "ts-%s.yazi" % t["name"])
+        keep.add(os.path.basename(d))
+        write(os.path.join(d, "flavor.toml"), yazi_flavor(t))
+        write(os.path.join(d, "tmtheme.xml"), tmtheme(t))
+    for old in os.listdir(flavors):
+        if old.startswith("ts-") and old.endswith(".yazi") and old not in keep:
+            shutil.rmtree(os.path.join(flavors, old))
+    path = os.path.join(YAZI, "theme.toml")
+    text = read(path) if os.path.exists(path) else ""
+    body = [l for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    simple = all(re.match(r'^\s*(\[flavor\]|dark\s*=|light\s*=)', l) for l in body)
+    if simple:
+        new = ("# Generated by `theme`: yazi follows macOS light/dark.\n"
+               "#:schema https://yazi-rs.github.io/schemas/theme.json\n\n"
+               '[flavor]\ndark  = "ts-%s"\nlight = "ts-%s"\n' % (dark["name"], light["name"]))
+    else:
+        new = text
+        if "[flavor]" not in new:
+            new = '[flavor]\ndark  = ""\nlight = ""\n\n' + new
+        new = re.sub(r'(?m)^(\s*dark\s*=\s*).*$', r'\g<1>"ts-%s"' % dark["name"], new, count=1)
+        new = re.sub(r'(?m)^(\s*light\s*=\s*).*$', r'\g<1>"ts-%s"' % light["name"], new, count=1)
+    write(path, new)
+
+
+# ---------------------------------------------------------------------------
+# nvim
+# ---------------------------------------------------------------------------
+NVIM = os.path.join(XDG, "nvim")
+NVIM_MOD = os.path.join(NVIM, "lua", "theme_switcher")
+NVIM_HOOK = """\
+-- Colorschemes are managed by the `theme` script (~/.config/nvim/lua/theme_switcher/).
+-- 1. inside require("lazy").setup({ ... }), add the theme plugins:
+      (function() local ok, ts = pcall(require, "theme_switcher"); return ok and ts.plugins or {} end)(),
+-- 2. in auto-dark-mode.nvim's opts:
+      set_dark_mode = function() require("theme_switcher").apply("dark") end,
+      set_light_mode = function() require("theme_switcher").apply("light") end,
+-- 3. after require("lazy").setup(...):
+      pcall(function() require("theme_switcher").setup() end)
+"""
+
+
+def lua(v, ind=""):
+    if isinstance(v, dict):
+        items = ["%s  [%s] = %s," % (ind, json.dumps(k), lua(x, ind + "  ")) for k, x in v.items()]
+        return "{\n" + "\n".join(items) + "\n" + ind + "}"
+    if isinstance(v, (list, tuple)):
+        return "{ " + ", ".join(lua(x, ind) for x in v) + " }"
+    if v is None:
+        return "nil"
+    return json.dumps(v)
+
+
+def base16(t):
+    p = t["p"]
+    keys = ["bg", "bg_hl", "sel", "comment", "muted", "fg", "fg", "fg",
+            "red", "orange", "yellow", "green", "cyan", "blue", "purple", "red"]
+    return {"base%02X" % i: p[k] for i, k in enumerate(keys)}
+
+
+def nvim_module():
+    themes = {}
+    for name, t in THEMES.items():
+        e = {"background": t["appearance"], "base16": base16(t)}
+        if t["nvim"]:
+            e["plugin"] = NVIM_PLUGINS[t["nvim"][0]][1]
+            e["colorscheme"] = t["nvim"][1]
+        themes[name] = e
+    specs = [{"repo": r, "name": n} for r, n in list(NVIM_PLUGINS.values()) + [BASE16_PLUGIN]]
+    return """-- Generated by the `theme` script; rerun `theme apply` instead of editing.
+local M = {}
+
+M.state_file = vim.fn.expand(%s)
+M.default = %s
+M.themes = %s
+
+M.plugins = {}
+for _, s in ipairs(%s) do
+  table.insert(M.plugins, { s.repo, name = s.name, lazy = true, priority = 1000 })
+end
+
+function M.state()
+  local ok, data = pcall(function() return vim.json.decode(table.concat(vim.fn.readfile(M.state_file), "\\n")) end)
+  if ok and type(data) == "table" then return vim.tbl_extend("force", M.default, data) end
+  return M.default
+end
+
+function M.system_mode()
+  local out = vim.fn.system({ "defaults", "read", "-g", "AppleInterfaceStyle" })
+  return out:match("Dark") and "dark" or "light"
+end
+
+-- mode: "dark" | "light" (defaults to the last applied mode, else macOS)
+function M.apply(mode)
+  mode = mode or M.mode or M.system_mode()
+  M.mode = mode
+  local name = M.state()[mode]
+  local t = M.themes[name] or M.themes[M.default[mode]]
+  vim.o.background = t.background
+  if t.colorscheme and pcall(vim.cmd.colorscheme, t.colorscheme) then return end
+  pcall(function() require("lazy").load({ plugins = { "mini.base16" } }) end)
+  local ok = pcall(function() require("mini.base16").setup({ palette = t.base16, use_cterm = true }) end)
+  if ok then
+    vim.g.colors_name = name
+    vim.api.nvim_exec_autocmds("ColorScheme", { pattern = name })
+  end
+end
+
+-- Apply now and follow changes made by `theme` while nvim is running.
+function M.setup()
+  M.apply(M.system_mode())
+  local dir = vim.fn.fnamemodify(M.state_file, ":h")
+  vim.fn.mkdir(dir, "p")
+  local timer = vim.uv.new_timer()
+  M._watch = vim.uv.new_fs_event()
+  M._watch:start(dir, {}, function(_, fname)
+    if fname and fname ~= "state.json" then return end
+    timer:stop()
+    timer:start(150, 0, vim.schedule_wrap(function() M.apply() end))
+  end)
+end
+
+return M
+""" % (lua("~/.config/theme-switcher/state.json" if not os.environ.get("XDG_CONFIG_HOME") else STATE_FILE),
+       lua(DEFAULT_STATE), lua(themes), lua(specs))
+
+
+def apply_nvim(dark, light):
+    if not os.path.isdir(NVIM):
+        WARNINGS.append("nvim: ~/.config/nvim not found, skipped")
+        return
+    write(os.path.join(NVIM_MOD, "init.lua"), nvim_module(), "nvim theme_switcher module")
+    init = os.path.join(NVIM, "init.lua")
+    if not os.path.exists(init) or "theme_switcher" not in read(init):
+        WARNINGS.append("nvim: init.lua does not use the theme_switcher module yet. Add:\n" + NVIM_HOOK)
+        return
+    # install missing colorscheme plugins (lazy.nvim installs all missing specs)
+    lazy_dir = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"), "nvim", "lazy")
+    needed = [BASE16_PLUGIN[1]] + [NVIM_PLUGINS[t["nvim"][0]][1] for t in (dark, light) if t["nvim"]]
+    missing = [n for n in needed if not os.path.isdir(os.path.join(lazy_dir, n))]
+    if missing and have("nvim"):
+        print("  installing nvim plugins: " + ", ".join(missing))
+        subprocess.run(["nvim", "--headless", "+Lazy! install", "+qa"], capture_output=True, timeout=600)
+
+
+# ---------------------------------------------------------------------------
+# macOS wallpaper (dynamic HEIC: image 0 = light, image 1 = dark)
+# ---------------------------------------------------------------------------
+WALL_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"),
+                        "theme-switcher", "wallpapers")
+CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "theme-switcher")
+
+WALLGEN_SWIFT = r"""
+// wallgen <out.heic> <set:0|1> <light: top mid bottom glow alpha> <dark: top mid bottom glow alpha>
+import AppKit
+import ImageIO
+import UniformTypeIdentifiers
+
+func color(_ hex: String, _ a: CGFloat = 1) -> CGColor {
+    var v: UInt64 = 0
+    Scanner(string: String(hex.dropFirst())).scanHexInt64(&v)
+    return CGColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255,
+                   blue: CGFloat(v & 255) / 255, alpha: a)
+}
+
+func render(_ w: Int, _ h: Int, _ c: [String]) -> CGImage {
+    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+    let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                        space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    let lin = CGGradient(colorsSpace: cs, colors: [color(c[0]), color(c[1]), color(c[2])] as CFArray,
+                         locations: [0, 0.5, 1])!
+    ctx.drawLinearGradient(lin, start: CGPoint(x: 0, y: h), end: CGPoint(x: w, y: 0),
+                           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    let a = CGFloat(Double(c[4]) ?? 0.15)
+    let glow = CGGradient(colorsSpace: cs, colors: [color(c[3], a), color(c[3], 0)] as CFArray,
+                          locations: [0, 1])!
+    let centre = CGPoint(x: CGFloat(w) * 0.15, y: CGFloat(h) * 0.05)
+    ctx.drawRadialGradient(glow, startCenter: centre, startRadius: 0, endCenter: centre,
+                           endRadius: CGFloat(max(w, h)) * 0.8, options: [])
+    // light dither against banding
+    let px = ctx.data!.bindMemory(to: UInt8.self, capacity: w * h * 4)
+    var s: UInt32 = 2463534242
+    for i in 0..<(w * h) {
+        s ^= s << 13; s ^= s >> 17; s ^= s << 5
+        let n = Int(s % 3) - 1
+        for k in 0..<3 { px[i * 4 + k] = UInt8(clamping: Int(px[i * 4 + k]) + n) }
+    }
+    return ctx.makeImage()!
+}
+
+let args = CommandLine.arguments
+guard args.count == 13 else { fputs("usage: wallgen out.heic set light(5) dark(5)\n", stderr); exit(2) }
+var w = 0, h = 0
+for sc in NSScreen.screens {
+    w = max(w, Int(sc.frame.width * sc.backingScaleFactor))
+    h = max(h, Int(sc.frame.height * sc.backingScaleFactor))
+}
+if w == 0 { w = 3840; h = 2400 }
+let url = URL(fileURLWithPath: args[1])
+guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.heic.identifier as CFString, 2, nil)
+else { fputs("cannot create HEIC\n", stderr); exit(1) }
+let ns = "http://ns.apple.com/namespace/1.0/" as CFString
+let meta = CGImageMetadataCreateMutable()
+CGImageMetadataRegisterNamespaceForPrefix(meta, ns, "apple_desktop" as CFString, nil)
+let plist = try! PropertyListSerialization.data(fromPropertyList: ["l": 0, "d": 1], format: .binary, options: 0)
+let tag = CGImageMetadataTagCreate(ns, "apple_desktop" as CFString, "apr" as CFString, .string,
+                                   plist.base64EncodedString() as CFString)!
+CGImageMetadataSetTagWithPath(meta, nil, "apple_desktop:apr" as CFString, tag)
+let opts = [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary
+CGImageDestinationAddImageAndMetadata(dest, render(w, h, Array(args[3...7])), meta, opts)
+CGImageDestinationAddImage(dest, render(w, h, Array(args[8...12])), opts)
+guard CGImageDestinationFinalize(dest) else { fputs("cannot write HEIC\n", stderr); exit(1) }
+if args[2] == "1" {
+    for sc in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(url, for: sc, options: [:]) }
+    // the change is applied asynchronously; exiting at once can drop it
+    RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+}
+"""
+
+
+def wallgen():
+    """Path of the compiled Swift helper (compiled once per helper version)."""
+    import hashlib
+    tag = hashlib.sha1(WALLGEN_SWIFT.encode()).hexdigest()[:10]
+    exe = os.path.join(CACHE_DIR, "wallgen-" + tag)
+    if os.path.exists(exe):
+        return exe
+    if not have("swiftc"):
+        return None
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    src = os.path.join(CACHE_DIR, "wallgen.swift")
+    with open(src, "w") as f:
+        f.write(WALLGEN_SWIFT)
+    print("  compiling the wallpaper helper (once)...")
+    r = subprocess.run(["swiftc", "-O", "-o", exe, src], capture_output=True, text=True)
+    if r.returncode != 0:
+        WARNINGS.append("wallpaper: swiftc failed:\n" + r.stderr[-800:])
+        return None
+    for old in os.listdir(CACHE_DIR):
+        if old.startswith("wallgen-") and old != os.path.basename(exe):
+            os.remove(os.path.join(CACHE_DIR, old))
+    return exe
+
+
+def wall_colors(t):
+    p = t["p"]
+    dark = t["appearance"] == "dark"
+    return [mix(p["blue"], p["bg"], 0.35 if dark else 0.40), p["bg"], p["bg_dark"],
+            p["purple"], "0.28" if dark else "0.26"]
+
+
+WALL_STORE = os.path.join(HOME, "Library", "Application Support", "com.apple.wallpaper", "Store", "Index.plist")
+
+
+def wallpaper_all_spaces(path):
+    """macOS only lets apps set the current Space's wallpaper. Copy that entry into the
+    wallpaper store for every Space, every display and the all-Spaces default (used by
+    new Spaces), then restart WallpaperAgent so it reloads the store."""
+    import copy
+    import plistlib
+    import time
+    if not os.path.exists(WALL_STORE):
+        return "no wallpaper store found"
+    url = "file://" + path
+
+    def chosen(desktop):
+        try:
+            conf = plistlib.loads(desktop["Content"]["Choices"][0]["Configuration"])
+            return conf.get("url", {}).get("relative") == url
+        except Exception:
+            return False
+
+    for _ in range(20):  # the agent writes the store shortly after the change
+        with open(WALL_STORE, "rb") as f:
+            store = plistlib.load(f)
+        entries = []
+
+        def collect(node):
+            if isinstance(node, dict):
+                if "Type" in node:
+                    entries.append(node)
+                for k, v in node.items():
+                    if k not in ("Desktop", "Idle", "Linked"):
+                        collect(v)
+        for key in ("AllSpacesAndDisplays", "Displays", "Spaces"):
+            collect(store.get(key, {}))
+        source = next((e for e in entries if "Desktop" in e and chosen(e["Desktop"])), None)
+        if source:
+            break
+        time.sleep(0.25)
+    else:
+        return "could not find the new wallpaper in the store"
+    if all("Desktop" in e and chosen(e["Desktop"]) and e["Type"] == "individual" for e in entries):
+        return None  # already everywhere
+    backup_once(WALL_STORE)
+    # entry shapes: {"Type": "linked", "Linked": c} | {"Type": "idle", "Idle": c} |
+    # {"Type": "individual", "Desktop": c, "Idle": c}; anything else makes the agent reset the store
+    desktop = copy.deepcopy(source["Desktop"])
+    fallback_idle = copy.deepcopy(source.get("Idle") or source.get("Linked") or source["Desktop"])
+    for e in entries:
+        idle = e.get("Idle") or e.get("Linked") or fallback_idle
+        e.clear()
+        e.update({"Type": "individual", "Desktop": copy.deepcopy(desktop), "Idle": copy.deepcopy(idle)})
+    tmp = WALL_STORE + ".tmp-theme"
+    with open(tmp, "wb") as f:
+        plistlib.dump(store, f, fmt=plistlib.FMT_BINARY)
+    os.replace(tmp, WALL_STORE)
+    subprocess.run(["killall", "WallpaperAgent"], capture_output=True)
+    return None
+
+
+def apply_wallpaper(dark, light, state):
+    if not state.get("wallpaper", True):
+        return
+    if sys.platform != "darwin":
+        return
+    exe = wallgen()
+    if not exe:
+        WARNINGS.append("wallpaper: needs swiftc (xcode-select --install), skipped")
+        return
+    import hashlib
+    args = wall_colors(light) + wall_colors(dark)
+    tag = hashlib.sha1(" ".join(args).encode()).hexdigest()[:6]
+    path = os.path.join(WALL_DIR, "ts-%s-%s-%s.heic" % (dark["name"], light["name"], tag))
+    os.makedirs(WALL_DIR, exist_ok=True)
+    r = subprocess.run([exe, path, "1"] + args, capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        WARNINGS.append("wallpaper: " + (r.stderr.strip() or "helper failed"))
+        return
+    CHANGED.append("wallpaper")
+    problem = wallpaper_all_spaces(path)
+    if problem:
+        WARNINGS.append("wallpaper: set on the current Space only (%s)" % problem)
+    for old in os.listdir(WALL_DIR):
+        if old.startswith("ts-") and old.endswith(".heic") and old != os.path.basename(path):
+            os.remove(os.path.join(WALL_DIR, old))
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def load_state():
+    try:
+        data = json.loads(read(STATE_FILE))
+        return {"dark": data.get("dark", DEFAULT_STATE["dark"]), "light": data.get("light", DEFAULT_STATE["light"]),
+                "wallpaper": data.get("wallpaper", True)}
+    except (OSError, ValueError):
+        return dict(DEFAULT_STATE, wallpaper=True)
+
+
+def resolve(word, slot=None):
+    """Theme name, family name, or unique fragment -> theme name (for slot if given)."""
+    w = word.lower().strip()
+    fams = {f: (d, l) for f, d, l in FAMILIES}
+    aliases = {"rosepine": "rose-pine", "tokyo-night": "tokyonight", "tokyo": "tokyonight",
+               "one-dark": "onedark", "one": "onedark", "nightowl": "night-owl", "gh": "github"}
+    w = aliases.get(w, w)
+    if w in THEMES and (slot is None or THEMES[w]["appearance"] == slot):
+        return w
+    if w in fams and slot:
+        return fams[w][0 if slot == "dark" else 1]
+    cands = [n for n in THEMES if w in n and (slot is None or THEMES[n]["appearance"] == slot)]
+    if len(cands) == 1:
+        return cands[0]
+    if w in THEMES:
+        sys.exit("theme: %s is a %s theme, not %s (see `theme list`)" % (w, THEMES[w]["appearance"], slot))
+    if cands:
+        sys.exit("theme: '%s' is ambiguous: %s" % (word, ", ".join(cands)))
+    sys.exit("theme: unknown theme '%s' (see `theme list`)" % word)
+
+
+def swatch(t):
+    if not sys.stdout.isatty():
+        return ""
+    p = t["p"]
+    out = ""
+    for k in ("bg", "fg", "red", "yellow", "green", "cyan", "blue", "purple"):
+        out += "\033[48;2;%d;%d;%dm  " % _rgb(p[k])
+    return out + "\033[0m"
+
+
+def cmd_list(state):
+    tty = sys.stdout.isatty()
+    bold = (lambda s: "\033[1m%s\033[0m" % s) if tty else (lambda s: s)
+    print("Available themes  (* = current;  `theme set <family>` uses the pair marked with ^)\n")
+    for fam, d, l in FAMILIES:
+        print(bold(fam))
+        for name, t in THEMES.items():
+            if t["family"] != fam:
+                continue
+            cur = "*" if state.get(t["appearance"]) == name else " "
+            pair = "^" if name in (d, l) else " "
+            nv = "" if t["nvim"] else "  (nvim: generated, no plugin)"
+            print("  %s%s %-5s  %-22s %s%s" % (cur, pair, t["appearance"], name, swatch(t), nv))
+    print("\nUsage: theme set <dark> <light>  |  theme set <family>  |  theme dark|light <name>")
+
+
+def cmd_status(state):
+    print("dark   %-22s %s" % (state["dark"], swatch(THEMES[state["dark"]])))
+    print("light  %-22s %s" % (state["light"], swatch(THEMES[state["light"]])))
+    print("wallpaper %s" % ("on" if state.get("wallpaper", True) else "off"))
+    print("\nMore: theme list  |  theme set <dark> <light>  |  theme --help")
+
+
+def apply(state):
+    dark, light = THEMES[state["dark"]], THEMES[state["light"]]
+    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+    for step in (apply_herdr, apply_pi, apply_delta, apply_lazygit, apply_yazi, apply_nvim):
+        try:
+            step(dark, light)
+        except Exception as e:  # keep going: one broken app must not block the rest
+            WARNINGS.append("%s failed: %s" % (step.__name__[6:], e))
+    try:
+        apply_wallpaper(dark, light, state)
+    except Exception as e:
+        WARNINGS.append("wallpaper failed: %s" % e)
+    write_json(STATE_FILE, state, "state")  # last: running nvims reload on this
+    print("dark  -> %s\nlight -> %s" % (dark["name"], light["name"]))
+    if CHANGED:
+        print("\nupdated: " + ", ".join(CHANGED))
+    else:
+        print("\nnothing to change")
+    for w in WARNINGS:
+        print("\nwarning: " + w)
+    print("\nherdr-app and running nvims switch now; restart lazygit, yazi and pi to see it.")
+
+
+def main(argv):
+    state = load_state()
+    if not argv or argv[0] in ("status", "current"):
+        return cmd_status(state)
+    cmd, args = argv[0], argv[1:]
+    if cmd in ("-h", "--help", "help"):
+        print(__doc__.strip())
+    elif cmd in ("list", "ls", "-l"):
+        cmd_list(state)
+    elif cmd == "set" and len(args) == 1:
+        w = args[0].lower()
+        fams = {f: (d, l) for f, d, l in FAMILIES}
+        if w in fams or w in ("rosepine", "tokyo", "tokyo-night", "one-dark", "nightowl"):
+            state.update(dark=resolve(w, "dark"), light=resolve(w, "light"))
+        else:
+            name = resolve(w)
+            state[THEMES[name]["appearance"]] = name
+        apply(state)
+    elif cmd == "set" and len(args) == 2:
+        state.update(dark=resolve(args[0], "dark"), light=resolve(args[1], "light"))
+        apply(state)
+    elif cmd in ("dark", "light") and len(args) == 1:
+        state[cmd] = resolve(args[0], cmd)
+        apply(state)
+    elif cmd == "apply" and not args:
+        apply(state)
+    elif cmd == "wallpaper" and args in (["on"], ["off"]):
+        state["wallpaper"] = args[0] == "on"
+        apply(state)
+    else:
+        sys.exit("usage: theme [list | set <dark> [<light>] | dark <name> | light <name> | apply | wallpaper on|off | --help]")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

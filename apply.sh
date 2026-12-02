@@ -12,7 +12,7 @@ GHOSTTY_DIR="$HOME/.config/ghostty"
 usage() {
   echo "Usage: $0 [app ...] | all"
   echo ""
-  echo "Apps: nvim, tmux, zed, ghostty"
+  echo "Apps: nvim, tmux, zed, ghostty, theme"
   echo ""
   echo "Examples:"
   echo "  $0 all"
@@ -52,6 +52,14 @@ apply_ghostty() {
   [ -f "$DOTFILES_DIR/ghostty/config" ] && cp "$DOTFILES_DIR/ghostty/config" "$GHOSTTY_DIR/config"
 }
 
+apply_theme() {
+  echo "  theme"
+  mkdir -p "$HOME/.local/bin"
+  cp "$DOTFILES_DIR/bin/theme" "$HOME/.local/bin/theme"
+  chmod +x "$HOME/.local/bin/theme"
+  echo "    installed ~/.local/bin/theme; run \`theme apply\` (or \`theme set <dark> <light>\`) to generate the app themes"
+}
+
 if [ $# -eq 0 ]; then
   usage
 fi
@@ -65,11 +73,13 @@ for arg in "$@"; do
       apply_tmux
       apply_zed
       apply_ghostty
+      apply_theme
       ;;
     nvim)       apply_nvim ;;
     tmux)       apply_tmux ;;
     zed)        apply_zed ;;
     ghostty)    apply_ghostty ;;
+    theme)      apply_theme ;;
     *)
       echo "Unknown app: $arg"
       usage

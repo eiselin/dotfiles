@@ -2,8 +2,9 @@
 vim.opt.number = true            -- Line numbers
 vim.opt.relativenumber = true    -- Relative line numbers
 vim.opt.cursorline = true        -- Highlight current line
-vim.opt.smartindent = true       -- Smart indentation
+-- smartindent removed: filetype indent (e.g. Ruby's) handles indentation per language
 vim.opt.wrap = false             -- Don't wrap lines
+vim.opt.signcolumn = "yes"       -- Always show the sign gutter, so text doesn't shift when warnings appear
 vim.opt.undofile = true          -- Persistent undo
 vim.opt.clipboard = "unnamedplus" -- System clipboard integration
 vim.opt.termguicolors = true     -- True color support
@@ -32,37 +33,26 @@ vim.opt.rtp:prepend(lazypath)
 -- Plugins
 require("lazy").setup({
 
-  -- Colorscheme (Catppuccin, follows system dark/light setting)
-  {
-    "catppuccin/nvim",
-    name = "catppuccin",
-    lazy = false,
-    priority = 1000,
-    config = function()
-      require("catppuccin").setup({})
-      -- Pick the right flavor immediately at startup (auto-dark-mode
-      -- below handles live switching afterwards).
-      local dark = vim.fn.system("defaults read -g AppleInterfaceStyle 2>/dev/null"):find("Dark") ~= nil
-      vim.opt.background = dark and "dark" or "light"
-      vim.cmd("colorscheme " .. (dark and "catppuccin-frappe" or "catppuccin-latte"))
-    end,
-  },
+  -- Colorschemes: managed by the `theme` script (~/.local/bin/theme), which writes
+  -- lua/theme_switcher/. Its plugin specs are lazy; the chosen dark/light scheme
+  -- follows macOS appearance and changes live when `theme` is run.
+  (function() local ok, ts = pcall(require, "theme_switcher"); return ok and ts.plugins or {} end)(),
+
+  -- Switch 'background' when macOS toggles dark/light mode
   {
     "f-person/auto-dark-mode.nvim",
     lazy = false,
-    priority = 999,
     opts = {
       update_interval = 3000,
       set_dark_mode = function()
-        vim.opt.background = "dark"
-        vim.cmd("colorscheme catppuccin-frappe")
+        pcall(function() require("theme_switcher").apply("dark") end)
       end,
       set_light_mode = function()
-        vim.opt.background = "light"
-        vim.cmd("colorscheme catppuccin-latte")
+        pcall(function() require("theme_switcher").apply("light") end)
       end,
     },
   },
+
   -- Treesitter for syntax highlighting (main branch, requires Neovim 0.12+)
   {
     "nvim-treesitter/nvim-treesitter",
@@ -89,6 +79,20 @@ require("lazy").setup({
           pcall(vim.treesitter.start, args.buf)
         end,
       })
+
+      -- Ruby indentation via treesitter. Vim's built-in Ruby indenter relies on
+      -- regex syntax highlighting, which treesitter.start switches off, so it
+      -- silently stops indenting. Scheduled so it runs after the indent script.
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern = "ruby",
+        callback = function(args)
+          vim.schedule(function()
+            if vim.api.nvim_buf_is_valid(args.buf) then
+              vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+            end
+          end)
+        end,
+      })
     end,
   },
   
@@ -101,6 +105,15 @@ require("lazy").setup({
       { "<leader>fg", "<cmd>Telescope live_grep<cr>", desc = "Live Grep" },
       { "<leader>fb", "<cmd>Telescope buffers<cr>", desc = "Buffers" },
       { "<leader>fh", "<cmd>Telescope help_tags<cr>", desc = "Help Tags" },
+      { "<leader>fr", "<cmd>Telescope git_files show_untracked=true<cr>", desc = "Find in Repo (git root, incl. untracked)" },
+      {
+        "<leader>fG",
+        function()
+          -- live_grep from the git root of the current buffer (falls back to cwd outside a repo)
+          require("telescope.builtin").live_grep({ cwd = vim.fs.root(0, ".git") or vim.uv.cwd() })
+        end,
+        desc = "Grep in Repo (git root)",
+      },
     },
     config = function()
       local telescope = require("telescope")
@@ -185,10 +198,61 @@ require("lazy").setup({
     },
   },
 
+  -- Auto-insert `end` after def/class/do/if in Ruby (and Lua, Vimscript)
+  { "tpope/vim-endwise" },
+
+  -- Language servers (Neovim 0.11+ API; lspconfig only supplies server defaults)
+  -- ruby_lsp: inline rubocop diagnostics, go-to-definition, hover. Needs `gem install ruby-lsp`.
+  -- Keys: K hover, gd definition, <leader>e show diagnostic, [d / ]d prev/next diagnostic
+  {
+    "neovim/nvim-lspconfig",
+    lazy = false,
+    dependencies = { "hrsh7th/cmp-nvim-lsp" },
+    config = function()
+      vim.lsp.config("*", {
+        capabilities = require("cmp_nvim_lsp").default_capabilities(),
+      })
+      vim.lsp.enable("ruby_lsp")
+      vim.keymap.set("n", "gd", vim.lsp.buf.definition, { desc = "Go to definition" })
+      vim.keymap.set("n", "<leader>e", vim.diagnostic.open_float, { desc = "Show diagnostic" })
+      -- Calm diagnostics: text only on the cursor line, underline + gutter sign elsewhere,
+      -- nothing updates while typing, errors win over warnings on the same line.
+      vim.diagnostic.config({
+        virtual_text = { current_line = true },
+        underline = true,
+        signs = true,
+        update_in_insert = false,
+        severity_sort = true,
+        float = { border = "rounded", source = true },
+      })
+    end,
+  },
+
+  -- Format on save. Ruby: the project's rubocop (via bundle exec), safe autocorrect only.
+  -- :ConformInfo shows what runs for the current buffer.
+  {
+    "stevearc/conform.nvim",
+    event = "BufWritePre",
+    cmd = "ConformInfo",
+    opts = {
+      formatters_by_ft = {
+        ruby = { "rubocop" },
+      },
+      formatters = {
+        rubocop = {
+          command = "bundle",
+          prepend_args = { "exec", "rubocop" },
+        },
+      },
+      format_on_save = { timeout_ms = 3000, lsp_format = "fallback" },
+    },
+  },
+
   -- Completion
   {
     "hrsh7th/nvim-cmp",
     dependencies = {
+      "hrsh7th/cmp-nvim-lsp",
       "hrsh7th/cmp-buffer",
       "hrsh7th/cmp-path",
       "hrsh7th/cmp-cmdline",
@@ -231,6 +295,7 @@ require("lazy").setup({
           end, { "i", "s" }),
         }),
         sources = cmp.config.sources({
+          { name = "nvim_lsp" },
           { name = "luasnip" },
           { name = "buffer" },
           { name = "path" },
@@ -250,6 +315,30 @@ require("lazy").setup({
 
 })
 
+
+-- Keep neo-tree's background transparent under every colorscheme
+vim.api.nvim_create_autocmd("ColorScheme", {
+  callback = function()
+    for _, group in ipairs({ "NeoTreeNormal", "NeoTreeNormalNC", "NeoTreeEndOfBuffer" }) do
+      vim.api.nvim_set_hl(0, group, { bg = "NONE" })
+    end
+  end,
+})
+
+-- Apply the dark/light colorscheme chosen with `theme` (see lua/theme_switcher/)
+pcall(function() require("theme_switcher").setup() end)
+
+-- Re-indent Ruby files on save (same as gg=G; uses the treesitter indentexpr set above).
+-- Needed because the Rails omakase rubocop config disables all indentation cops,
+-- so conform's rubocop pass never fixes indentation.
+vim.api.nvim_create_autocmd("BufWritePre", {
+  callback = function(args)
+    if vim.bo[args.buf].filetype ~= "ruby" then return end
+    local view = vim.fn.winsaveview()
+    vim.cmd("silent keepjumps normal! gg=G")
+    vim.fn.winrestview(view)
+  end,
+})
 
 -- Key mappings
 -- Map jj to Escape in insert mode
