@@ -1,0 +1,16 @@
+# Built-in defaults stay available too: z = fzf, Z = zoxide, s = fd, S = rg
+
+[[mgr.prepend_keymap]]
+on = "<C-f>"
+run = "plugin fzf"
+desc = "Zoek bestandsnamen (fuzzy, fzf)"
+
+[[mgr.prepend_keymap]]
+on = "f"
+run = "plugin fzf-content"
+desc = "Zoek in bestandsinhoud (fuzzy, rg + fzf)"
+
+[[mgr.prepend_keymap]]
+on = "F"
+run = "search --via=rg"
+desc = "Zoek in bestandsinhoud (exact, rg)"

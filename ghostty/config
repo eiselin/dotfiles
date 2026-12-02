@@ -1,8 +1,0 @@
-theme = light:Ayu Light,dark:Ayu Mirage
-
-background-opacity = 0.95
-background-blur = true
-
-font-family = "MesloLGLDZ Nerd Font"
-font-size = 15
-font-thicken = true

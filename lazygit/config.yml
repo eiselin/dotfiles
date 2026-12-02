@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jesseduffield/lazygit/master/schema/config.json
+
+gui:
+  nerdFontsVersion: "3"        # file icons in the files panel
+  showNumstatInFilesView: true # +/- line counts next to changed files
+  showBottomLine: false        # hide the Donate / Ask Question / version bar
+git:
+  # Cycle renderers in the diff view with `|` (and `\` backwards).
+  diffRenderers:
+    # 1. delta: syntax highlighting, line numbers, word-level changes.
+    #    Tokyo Night (dark) / Catppuccin Latte (light) via ~/.config/delta/lazygit.gitconfig.
+    #    Goes side-by-side when the panel is wide enough.
+    - name: delta
+      command: >-
+        delta --config __HOME__/.config/delta/lazygit.gitconfig --features {{colorScheme}}
+        --paging=never --line-numbers
+        {{if gt .width 160}}--side-by-side --width={{width}}{{end}}
+        --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+    # 2. difftastic: structural (AST-aware) diff, ignores pure formatting moves.
+    - name: difftastic
+      type: extDiff
+      command: difft --color=always --background={{colorScheme}} --context={{diffContext}}
+    # 3. plain git with inline word highlighting
+    - name: words
+      type: rawGit
+      args: ["--color-words"]
