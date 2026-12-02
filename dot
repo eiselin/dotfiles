@@ -226,13 +226,20 @@ def entries():
 # ---------------------------------------------------------------------------
 
 
+ENC = dict(encoding="utf-8", errors="surrogateescape")  # binary files round-trip unchanged
+
+
 def sha(text):
-    return None if text is None else hashlib.sha1(text.encode()).hexdigest()
+    return None if text is None else hashlib.sha1(text.encode("utf-8", "surrogateescape")).hexdigest()
+
+
+def is_binary(text):
+    return text is not None and ("\x00" in text or any("\udc80" <= ch <= "\udcff" for ch in text))
 
 
 def read(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, newline="", **ENC) as f:
             return f.read()
     except FileNotFoundError:
         return None
@@ -241,7 +248,7 @@ def read(path):
 def write(path, text, mode=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp-dot"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with open(tmp, "w", newline="", **ENC) as f:
         f.write(text)
     if mode is not None:
         os.chmod(tmp, mode)
@@ -261,11 +268,18 @@ def save_base(base):
 
 
 def classify(repo, live, tx, base):
-    """-> (state, repo_text, normalised_live_text)."""
+    """-> (state, repo_text, normalised_live_text); unreadable files -> ("error", msg, None)."""
+    try:
+        return _classify(repo, live, tx, base)
+    except OSError as e:
+        return "error", "%s: %s" % (e.__class__.__name__, e.strerror or e), None
+
+
+def _classify(repo, live, tx, base):
     r = read(os.path.join(REPO, repo))
     raw = read(live)
     l = raw
-    if raw is not None and tx:
+    if raw is not None and tx and not is_binary(raw):
         try:
             l = tx[0](raw)
         except ValueError:
@@ -291,6 +305,8 @@ LABEL = {
 
 
 def describe(state, r, l):
+    if state == "error":
+        return c("31", "cannot read (%s), skipped" % r)
     if state in ("local", "repo", "unknown", "conflict"):
         if r is None:
             extra = " (new here)" if state in ("local", "unknown") else " (deleted in repo)"
@@ -345,6 +361,12 @@ def cmd_diff(apps):
             continue
         any_diff = True
         print(c("1", "== %s  [%s]" % (repo, state)))
+        if state == "error":
+            print("  " + describe(state, r, l))
+            continue
+        if is_binary(r) or is_binary(l):
+            print("  binary file differs")
+            continue
         for line in difflib.unified_diff((r or "").splitlines(), (l or "").splitlines(),
                                          "repo/" + repo, "this Mac", lineterm=""):
             code = "32" if line.startswith("+") else "31" if line.startswith("-") else "36" if line.startswith("@") else "0"
@@ -362,6 +384,12 @@ def cmd_sync(apps, force):
             base[repo] = sha(r)
             continue
         if state == "absent":
+            continue
+        if state == "error":  # never act on a file we could not read, not even with --force
+            skipped.append((repo, state, r, l))
+            continue
+        if l is None and state != "local":
+            skipped.append((repo, "repo", r, l))  # only in the repo: leave it (apply installs it), even with --force
             continue
         if state in ("local", "unknown") or force:
             dst = os.path.join(REPO, repo)
@@ -391,8 +419,11 @@ def cmd_apply(apps, force, dry):
             continue
         if state == "absent":
             continue
-        if r is None and state != "repo" and not force:
-            skipped.append((repo, "local", r, l))  # only on this Mac: leave it, sync adds it
+        if state == "error":  # never act on a file we could not read, not even with --force
+            skipped.append((repo, state, r, l))
+            continue
+        if r is None and state != "repo":
+            skipped.append((repo, "local", r, l))  # only on this Mac: leave it (sync adds it), even with --force
             continue
         if state in ("repo", "unknown") or force:
             done.append((app, repo))
