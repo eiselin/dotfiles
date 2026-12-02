@@ -52,7 +52,8 @@ DEFAULT_STATE = {"dark": "tokyonight-night", "light": "catppuccin-latte"}
 # Semantic keys: bg (editor/terminal background), bg_dark (sidebars/canvas),
 # bg_hl (raised/current line), sel (selection), surface (strong border),
 # comment, muted (secondary text), fg, red, orange, yellow, green, cyan, blue,
-# purple, accent; optional: cursor, author (lazygit author colour).
+# purple, accent; optional: cursor, author (lazygit author colour), row (current-row
+# highlight in lazygit and yazi; defaults to bg_hl).
 # ansi = the 16 terminal colours (derived from the palette when omitted).
 
 NVIM_PLUGINS = {
@@ -227,10 +228,9 @@ family("ayu", "ayu-dark", "ayu-light")
 theme("ayu-dark", "ayu", "dark", ("ayu", "ayu-dark"), [],
       "bg=#0b0e14 bg_dark=#05070a bg_hl=#131721 sel=#1b3a5b surface=#3c414a comment=#636a72 muted=#8a8986 "
       "fg=#bfbdb6 red=#f07178 orange=#ff8f40 yellow=#ffb454 green=#aad94c cyan=#95e6cb blue=#59c2ff "
-      "purple=#d2a6ff accent=#e6b450 author=#39bae6",
-      # bg_hl (#131721) is ayu's real line highlight but nearly invisible as lazygit's
-      # selected line on #0b0e14; use ayu's selection colour instead.
-      lazygit={"selectedLineBgColor": ["#1b3a5b"]})
+      # row: ayu's line highlight (#131721) is nearly invisible on #0b0e14 as the selected
+      # row in lazygit/yazi, so use ayu's selection colour there.
+      "purple=#d2a6ff accent=#e6b450 author=#39bae6 row=#1b3a5b")
 theme("ayu-mirage", "ayu", "dark", ("ayu", "ayu-mirage"), [],
       "bg=#1f2430 bg_dark=#1c212b bg_hl=#2a303c sel=#274364 surface=#444a55 comment=#6c7a8b muted=#9a9a95 "
       "fg=#cccac2 red=#f28779 orange=#ffad66 yellow=#ffd173 green=#d5ff80 cyan=#95e6cb blue=#73d0ff "
@@ -654,7 +654,7 @@ def lazygit_colors(t):
     c = {
         "activeBorderColor": [p["accent"], "bold"], "inactiveBorderColor": [p["muted"]],
         "searchingActiveBorderColor": [p["yellow"]], "optionsTextColor": [p["accent"]],
-        "selectedLineBgColor": [p["bg_hl"]], "inactiveViewSelectedLineBgColor": [p["comment"]],
+        "selectedLineBgColor": [p.get("row", p["bg_hl"])], "inactiveViewSelectedLineBgColor": [p["comment"]],
         "cherryPickedCommitFgColor": [p["accent"]], "cherryPickedCommitBgColor": [p["sel"]],
         "markedBaseCommitFgColor": [p["accent"]], "markedBaseCommitBgColor": [p["yellow"]],
         "unstagedChangesColor": [p["red"]], "defaultFgColor": [p["fg"]],
@@ -840,7 +840,7 @@ rules = [
         mc=s(fg=p["green"], bg=p["green"]), mx=s(fg=p["red"], bg=p["red"]),
         mm=s(fg=p["purple"], bg=p["purple"]), ms=s(fg=p["blue"], bg=p["blue"]),
         cc=s(fg=on, bg=p["green"]), cx=s(fg=on, bg=p["red"]), cs=s(fg=on, bg=p["blue"]),
-        bs=s(fg=p["surface"]), ind=s(bg=p["bg_hl"]),
+        bs=s(fg=p["surface"]), ind=s(bg=p.get("row", p["bg_hl"])),
         ta=s(fg=on, bg=p["accent"]), ti=s(fg=p["accent"], bg=p["bg_hl"]),
         nm=s(fg=on, bg=p["accent"], bold=True), na=s(fg=p["accent"], bg=p["bg_hl"]),
         sm=s(fg=on, bg=p["purple"], bold=True), sa=s(fg=p["purple"], bg=p["bg_hl"]),
