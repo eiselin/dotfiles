@@ -6,12 +6,39 @@ import { spaces, panes, run, theme, home, openOverlay, window as win } from "her
 
 // Colors follow the current theme (Everforest etc.), set fresh on each render.
 let C = {};
+
+// Contrast helpers, so the shown tab stays readable whatever the theme.
+function rgb(hex) {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(hex ?? "");
+  return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null;
+}
+function lum(c) {
+  const [r, g, b] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => p - q);
+  return (y + 0.05) / (x + 0.05);
+}
+// `color`, moved towards `toward` just far enough to reach `min` contrast on `bg`.
+function readable(color, bg, min, toward) {
+  const c = rgb(color), b = rgb(bg), to = rgb(toward);
+  if (!c || !b || !to) return color;
+  for (let i = 0; i <= 20; i++) {
+    const m = c.map((v, k) => Math.round(v + (to[k] - v) * (i / 20)));
+    if (contrast(m, b) >= min || i === 20) return "#" + m.map((v) => v.toString(16).padStart(2, "0")).join("");
+  }
+}
+
 function palette(t) {
   C = {
     tray: t.surface,
     // The shown tab stands out; a hovered one only hints, so the two never look alike.
-    tab: t.hover,
-    tabEdge: t.input,
+    tab: t.selected,
+    // Its outline (accent, >= 3:1 like any UI edge) and its folder text (>= 4.5:1) are worked
+    // out against the selected colour, since a theme's dim/border greys can vanish on it.
+    tabEdge: readable(t.accent, t.selected, 3, t.foreground),
+    tabDim: readable(t.muted, t.selected, 4.5, t.foreground),
     hover: t.raised,
     edge: t.hover,
     chip: t.surface,
@@ -135,7 +162,7 @@ export default class TerminalsBar extends View {
             .gap(6)
             .truncate()
             .child(div().flex_none().text_color(c.active ? C.text : C.soft).child(c.name))
-            .when(Boolean(where), (el) => el.child(div().truncate().text_color(C.dim).child(where))),
+            .when(Boolean(where), (el) => el.child(div().truncate().text_color(c.active ? C.tabDim : C.dim).child(where))),
         );
     };
 

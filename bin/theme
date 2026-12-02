@@ -27,8 +27,9 @@ What gets written (backups of files we did not write go next to them as *.bak-th
   yazi       ~/.config/yazi/flavors/ts-<name>.yazi + [flavor] in theme.toml
   pi         ~/.pi/agent/themes/<name>.json + "theme" in ~/.pi/agent/settings.json
   vivaldi    two browser themes ("<name> (theme)") in every Vivaldi profile's Preferences, set as
-             its OS-dark/OS-light themes. Vivaldi rewrites that file when it quits, so this
-             step only runs while Vivaldi is closed (otherwise: quit it, then `theme apply`).
+             its OS-dark/OS-light themes. Vivaldi rewrites that file when it quits, so a running
+             Vivaldi is quit cleanly and reopened (it restores your last session); if it is set
+             to start without the last session, it is left alone and you are told to quit it.
   wallpaper  ~/.local/share/theme-switcher/wallpapers/ts-*.heic: one dynamic HEIC holding the
              light and the dark gradient, so macOS swaps it with the appearance. Drawn by a
              small Swift helper compiled once into ~/.cache/theme-switcher (needs swiftc,
@@ -57,7 +58,9 @@ DEFAULT_STATE = {"dark": "tokyonight-night", "light": "catppuccin-latte"}
 # bg_hl (raised/current line), sel (selection), surface (strong border),
 # comment, muted (secondary text), fg, red, orange, yellow, green, cyan, blue,
 # purple, accent; optional: cursor, author (lazygit author colour), row (current-row
-# highlight in lazygit and yazi; defaults to bg_hl).
+# highlight in lazygit and yazi; defaults to sel, nudged towards fg until it stands out
+# from bg, see row_color), wall (the two palette colours the
+# wallpaper gradient is tinted with, as "tint,glow"; defaults to blue,purple).
 # ansi = the 16 terminal colours (derived from the palette when omitted).
 
 NVIM_PLUGINS = {
@@ -181,13 +184,13 @@ family("gruvbox", "gruvbox-dark", "gruvbox-light")
 theme("gruvbox-dark", "gruvbox", "dark", ("gruvbox", "gruvbox"), ["gruvbox-dark"],
       "bg=#282828 bg_dark=#1d2021 bg_hl=#3c3836 sel=#504945 surface=#665c54 comment=#928374 muted=#a89984 "
       "fg=#ebdbb2 red=#fb4934 orange=#fe8019 yellow=#fabd2f green=#b8bb26 cyan=#8ec07c blue=#83a598 "
-      "purple=#d3869b accent=#fabd2f author=#83a598",
+      "purple=#d3869b accent=#fabd2f author=#83a598 wall=cyan,yellow",
       "#282828 #cc241d #98971a #d79921 #458588 #b16286 #689d6a #a89984 "
       "#928374 #fb4934 #b8bb26 #fabd2f #83a598 #d3869b #8ec07c #ebdbb2")
 theme("gruvbox-light", "gruvbox", "light", ("gruvbox", "gruvbox"), ["gruvbox-light"],
       "bg=#fbf1c7 bg_dark=#f2e5bc bg_hl=#ebdbb2 sel=#d5c4a1 surface=#bdae93 comment=#928374 muted=#7c6f64 "
       "fg=#3c3836 red=#9d0006 orange=#af3a03 yellow=#b57614 green=#79740e cyan=#427b58 blue=#076678 "
-      "purple=#8f3f71 accent=#b57614 author=#076678",
+      "purple=#8f3f71 accent=#b57614 author=#076678 wall=cyan,yellow",
       "#fbf1c7 #cc241d #98971a #d79921 #458588 #b16286 #689d6a #7c6f64 "
       "#928374 #9d0006 #79740e #b57614 #076678 #8f3f71 #427b58 #3c3836")
 
@@ -217,13 +220,13 @@ family("everforest", "everforest-dark", "everforest-light")
 theme("everforest-dark", "everforest", "dark", ("everforest", "everforest"), [],
       "bg=#2d353b bg_dark=#232a2e bg_hl=#343f44 sel=#475258 surface=#4f585e comment=#859289 muted=#9da9a0 "
       "fg=#d3c6aa red=#e67e80 orange=#e69875 yellow=#dbbc7f green=#a7c080 cyan=#83c092 blue=#7fbbb3 "
-      "purple=#d699b6 accent=#a7c080 author=#7fbbb3",
+      "purple=#d699b6 accent=#a7c080 author=#7fbbb3 wall=cyan,green",
       "#475258 #e67e80 #a7c080 #dbbc7f #7fbbb3 #d699b6 #83c092 #d3c6aa "
       "#475258 #e67e80 #a7c080 #dbbc7f #7fbbb3 #d699b6 #83c092 #d3c6aa")
 theme("everforest-light", "everforest", "light", ("everforest", "everforest"), [],
       "bg=#fdf6e3 bg_dark=#efebd4 bg_hl=#f4f0d9 sel=#e6e2cc surface=#bdc3af comment=#939f91 muted=#829181 "
       "fg=#5c6a72 red=#f85552 orange=#f57d26 yellow=#dfa000 green=#8da101 cyan=#35a77c blue=#3a94c5 "
-      "purple=#df69ba accent=#8da101 author=#3a94c5",
+      "purple=#df69ba accent=#8da101 author=#3a94c5 wall=cyan,cyan",
       "#5c6a72 #f85552 #8da101 #dfa000 #3a94c5 #df69ba #35a77c #e6e2cc "
       "#5c6a72 #f85552 #8da101 #dfa000 #3a94c5 #df69ba #35a77c #e6e2cc")
 
@@ -362,6 +365,38 @@ def mix(a, b, t):
     return "#%02x%02x%02x" % tuple(round(x * t + y * (1 - t)) for x, y in zip(ra, rb))
 
 
+def _lum(h):
+    def lin(v):
+        v /= 255.0
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = _rgb(h)
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def _contrast(a, b):
+    x, y = sorted((_lum(a), _lum(b)))
+    return (y + 0.05) / (x + 0.05)
+
+
+def row_color(p):
+    """Current-row highlight (lazygit, yazi). A theme's line highlight (bg_hl) is often too faint
+    for a selected row, so start from its selection colour and push it towards fg until it
+    reaches contrast 1.5 against bg (ayu-dark's #1b3a5b on #0b0e14 is 1.66), keeping fg readable."""
+    if "row" in p:
+        return p["row"]
+    row = p["sel"]
+    # text floor: 4.5, or a little below the theme's own fg-on-selection contrast if that is lower
+    floor = min(4.5, 0.9 * _contrast(p["fg"], p["sel"]))
+    for i in range(0, 61, 2):
+        c = mix(p["fg"], p["sel"], i / 100.0)
+        if _contrast(p["fg"], c) < floor:
+            break
+        row = c
+        if _contrast(c, p["bg"]) >= 1.5:
+            break
+    return row
+
+
 def ansi16(t):
     if t["ansi"]:
         return t["ansi"]
@@ -427,7 +462,8 @@ def herdr_theme(t):
         "colors": {
             "canvas": p["bg_dark"], "chrome": p["bg_dark"], "surface": p["bg"],
             "popover": p["bg_dark"], "raised": p["bg_hl"], "hover": p["bg_hl"],
-            "selected": p["sel"], "border": p["bg_hl"], "input": p["surface"],
+            # selected: the shown tab in the terminals bar, picker rows; same as lazygit/yazi rows
+            "selected": row_color(p), "border": p["bg_hl"], "input": p["surface"],
             "muted": p["muted"], "dim": p["comment"], "accent": p["accent"],
             "accent_foreground": p["bg"], "solid": p["accent"], "solid_foreground": p["bg"],
             "working": p["yellow"], "blocked": p["red"], "done": p["green"],
@@ -658,7 +694,7 @@ def lazygit_colors(t):
     c = {
         "activeBorderColor": [p["accent"], "bold"], "inactiveBorderColor": [p["muted"]],
         "searchingActiveBorderColor": [p["yellow"]], "optionsTextColor": [p["accent"]],
-        "selectedLineBgColor": [p.get("row", p["bg_hl"])], "inactiveViewSelectedLineBgColor": [p["comment"]],
+        "selectedLineBgColor": [row_color(p)], "inactiveViewSelectedLineBgColor": [p["comment"]],
         "cherryPickedCommitFgColor": [p["accent"]], "cherryPickedCommitBgColor": [p["sel"]],
         "markedBaseCommitFgColor": [p["accent"]], "markedBaseCommitBgColor": [p["yellow"]],
         "unstagedChangesColor": [p["red"]], "defaultFgColor": [p["fg"]],
@@ -844,7 +880,7 @@ rules = [
         mc=s(fg=p["green"], bg=p["green"]), mx=s(fg=p["red"], bg=p["red"]),
         mm=s(fg=p["purple"], bg=p["purple"]), ms=s(fg=p["blue"], bg=p["blue"]),
         cc=s(fg=on, bg=p["green"]), cx=s(fg=on, bg=p["red"]), cs=s(fg=on, bg=p["blue"]),
-        bs=s(fg=p["surface"]), ind=s(bg=p.get("row", p["bg_hl"])),
+        bs=s(fg=p["surface"]), ind=s(bg=row_color(p)),
         ta=s(fg=on, bg=p["accent"]), ti=s(fg=p["accent"], bg=p["bg_hl"]),
         nm=s(fg=on, bg=p["accent"], bold=True), na=s(fg=p["accent"], bg=p["bg_hl"]),
         sm=s(fg=on, bg=p["purple"], bold=True), sa=s(fg=p["purple"], bg=p["bg_hl"]),
@@ -1107,8 +1143,9 @@ def wallgen():
 def wall_colors(t):
     p = t["p"]
     dark = t["appearance"] == "dark"
-    return [mix(p["blue"], p["bg"], 0.35 if dark else 0.40), p["bg"], p["bg_dark"],
-            p["purple"], "0.28" if dark else "0.26"]
+    tint, glow = p.get("wall", "blue,purple").split(",")
+    return [mix(p[tint], p["bg"], 0.35 if dark else 0.40), p["bg"], p["bg_dark"],
+            p[glow], "0.28" if dark else "0.26"]
 
 
 WALL_STORE = os.path.join(HOME, "Library", "Application Support", "com.apple.wallpaper", "Store", "Index.plist")
@@ -1206,15 +1243,43 @@ VIVALDI = os.path.join(HOME, "Library", "Application Support", "Vivaldi")
 VIVALDI_IDS = {"dark": "3c0f5d0e-7e1a-4b6f-9d2a-5e7c1b0a9d01", "light": "3c0f5d0e-7e1a-4b6f-9d2a-5e7c1b0a9d02"}
 
 
+def vivaldi_text_contrast(bg):
+    """Vivaldi puts plain black text on a colour brighter than luminance 0.35, otherwise white."""
+    return _contrast(bg, "#000000" if _lum(bg) > 0.35 else "#ffffff")
+
+
+def vivaldi_selected_tab(p):
+    """In unified mode the selected tab is filled with the accent colour, on a tab bar in the
+    background colour. Blend the theme accent into the background just enough that the tab
+    stands out (contrast >= 1.8 against the bar) while its black/white text stays readable (>= 4.5)."""
+    for i in range(101):
+        c = mix(p["accent"], p["bg"], i / 100.0)
+        if _contrast(c, p["bg"]) >= 1.8 and vivaldi_text_contrast(c) >= 4.5:
+            return c
+    return p["accent"]
+
+
+def vivaldi_highlight(c):
+    """Nudge a colour out of the luminance band where neither black nor white text reads well."""
+    if vivaldi_text_contrast(c) >= 4.5:
+        return c
+    for i in range(1, 101):
+        for toward in ("#000000", "#ffffff"):
+            n = mix(toward, c, i / 100.0)
+            if vivaldi_text_contrast(n) >= 4.5:
+                return n
+    return c
+
+
 def vivaldi_theme(t):
     p = t["p"]
     return {
         "id": VIVALDI_IDS[t["appearance"]], "name": "%s (theme)" % t["name"], "version": 1, "engineVersion": 1,
         "url": "", "backgroundImage": "", "backgroundPosition": "stretch",
         "colorBg": p["bg"], "colorFg": p["fg"], "colorWindowBg": p["bg_dark"],
-        "colorAccentBg": p["bg_dark"], "colorHighlightBg": p["accent"],
+        "colorAccentBg": vivaldi_selected_tab(p), "colorHighlightBg": vivaldi_highlight(p["accent"]),
         "accentFromPage": False, "accentOnWindow": False, "accentSaturationLimit": 1,
-        "preferSystemAccent": False, "colorPosition": "", "alpha": 1, "blur": 0, "dimBlurred": False,
+        "preferSystemAccent": False, "colorPosition": "unified", "alpha": 1, "blur": 0, "dimBlurred": False,
         "contrast": 0, "radius": 8, "simpleScrollbar": False,
         "transparencyTabBar": False, "transparencyTabs": False,
     }
@@ -1224,16 +1289,16 @@ def vivaldi_running():
     return subprocess.run(["pgrep", "-x", "Vivaldi"], capture_output=True).returncode == 0
 
 
-def apply_vivaldi(dark, light):
-    if not os.path.isdir(VIVALDI):
-        return
-    profiles = [os.path.join(VIVALDI, d, "Preferences") for d in sorted(os.listdir(VIVALDI))
-                if (d == "Default" or d.startswith("Profile ")) and os.path.isfile(os.path.join(VIVALDI, d, "Preferences"))]
-    if not profiles:
-        return
+def vivaldi_profiles():
+    return [os.path.join(VIVALDI, d, "Preferences") for d in sorted(os.listdir(VIVALDI))
+            if (d == "Default" or d.startswith("Profile ")) and os.path.isfile(os.path.join(VIVALDI, d, "Preferences"))]
+
+
+def vivaldi_pending(dark, light):
+    """[(path, new content, restores last session)] for every profile that needs our themes."""
     mine = [vivaldi_theme(dark), vivaldi_theme(light)]
     todo = []
-    for path in profiles:
+    for path in vivaldi_profiles():
         raw = read(path)
         data = json.loads(raw)
         v = data.setdefault("vivaldi", {})
@@ -1244,14 +1309,40 @@ def apply_vivaldi(dark, light):
         sched.update(dark=VIVALDI_IDS["dark"], light=VIVALDI_IDS["light"])
         new = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
         if new != raw:
-            todo.append((path, new))
+            restores = data.get("session", {}).get("restore_on_startup", 1) == 1  # 1 = last session (default)
+            todo.append((path, new, restores))
+    return todo
+
+
+def apply_vivaldi(dark, light):
+    if not os.path.isdir(VIVALDI):
+        return
+    todo = vivaldi_pending(dark, light)
     if not todo:
         return
-    if vivaldi_running():  # it would overwrite our edit when it quits
-        WARNINGS.append("vivaldi: still on the previous theme; quit Vivaldi (Cmd-Q), then run `theme apply`")
-        return
-    for path, new in todo:
+    restart = vivaldi_running()
+    if restart:
+        # Vivaldi rewrites Preferences when it quits, so it has to be closed while we write.
+        # Restart it only when it reopens the last session, so no tabs are lost.
+        if not all(r for _, _, r in todo):
+            WARNINGS.append("vivaldi: not restarted because it doesn't reopen your last session on startup; "
+                            "quit Vivaldi (Cmd-Q), then run `theme apply`")
+            return
+        import time
+        subprocess.run(["pkill", "-TERM", "-x", "Vivaldi"])  # clean shutdown, same as Cmd-Q
+        for _ in range(100):
+            if not vivaldi_running():
+                break
+            time.sleep(0.2)
+        else:
+            WARNINGS.append("vivaldi: didn't quit within 20s; quit it (Cmd-Q), then run `theme apply`")
+            return
+        time.sleep(0.5)
+        todo = vivaldi_pending(dark, light)  # re-read: Vivaldi saved its Preferences on the way out
+    for path, new, _ in todo:
         write(path, new, "vivaldi (%s)" % os.path.basename(os.path.dirname(path)))
+    if restart:
+        subprocess.run(["open", "-a", "Vivaldi"])
 
 
 # ---------------------------------------------------------------------------
@@ -1358,8 +1449,6 @@ def apply(state):
     for w in WARNINGS:
         print("\nwarning: " + w)
     print("\nherdr-app and running nvims switch now; restart lazygit, yazi and pi to see it.")
-    if any(c.startswith("vivaldi") for c in CHANGED):
-        print("Vivaldi picks up its new theme the next time it starts.")
 
 
 def main(argv):
