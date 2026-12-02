@@ -316,6 +316,18 @@ require("lazy").setup({
 })
 
 
+-- ayu-dark readability: neovim-ayu colours line numbers with its indent-guide colour
+-- (#1E222A on #0B0E14, near invisible) and its cursor line (#11151C) barely differs
+-- from the background. Use ayu's comment colour for numbers and a visible cursor line.
+vim.api.nvim_create_autocmd("ColorScheme", {
+  pattern = "ayu-dark",
+  callback = function()
+    vim.api.nvim_set_hl(0, "LineNr", { fg = "#636A72" })
+    vim.api.nvim_set_hl(0, "CursorLine", { bg = "#1C212B" })
+    vim.api.nvim_set_hl(0, "CursorLineNr", { fg = "#E6B450", bg = "#1C212B", bold = true })
+  end,
+})
+
 -- Keep neo-tree's background transparent under every colorscheme
 vim.api.nvim_create_autocmd("ColorScheme", {
   callback = function()

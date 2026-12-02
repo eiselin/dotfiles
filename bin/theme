@@ -227,7 +227,10 @@ family("ayu", "ayu-dark", "ayu-light")
 theme("ayu-dark", "ayu", "dark", ("ayu", "ayu-dark"), [],
       "bg=#0b0e14 bg_dark=#05070a bg_hl=#131721 sel=#1b3a5b surface=#3c414a comment=#636a72 muted=#8a8986 "
       "fg=#bfbdb6 red=#f07178 orange=#ff8f40 yellow=#ffb454 green=#aad94c cyan=#95e6cb blue=#59c2ff "
-      "purple=#d2a6ff accent=#e6b450 author=#39bae6")
+      "purple=#d2a6ff accent=#e6b450 author=#39bae6",
+      # bg_hl (#131721) is ayu's real line highlight but nearly invisible as lazygit's
+      # selected line on #0b0e14; use ayu's selection colour instead.
+      lazygit={"selectedLineBgColor": ["#1b3a5b"]})
 theme("ayu-mirage", "ayu", "dark", ("ayu", "ayu-mirage"), [],
       "bg=#1f2430 bg_dark=#1c212b bg_hl=#2a303c sel=#274364 surface=#444a55 comment=#6c7a8b muted=#9a9a95 "
       "fg=#cccac2 red=#f28779 orange=#ffad66 yellow=#ffd173 green=#d5ff80 cyan=#95e6cb blue=#73d0ff "
