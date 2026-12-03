@@ -30,9 +30,10 @@ What gets written (backups of files we did not write go next to them as *.bak-th
              its OS-dark/OS-light themes. Vivaldi rewrites that file when it quits, so a running
              Vivaldi is quit cleanly and reopened (it restores your last session); if it is set
              to start without the last session, it is left alone and you are told to quit it.
-  wallpaper  ~/.local/share/theme-switcher/wallpapers/ts-*.heic: one time-based dynamic HEIC
+  wallpaper  ~/.local/share/theme-switcher/wallpapers/ts-*.heic: one solar dynamic HEIC
              (dark theme at night, light theme by day, warm frames at sunrise and sunset, film
-             grain, a vignette); macOS steps through it by the clock, not by the light/dark appearance. Drawn by a
+             grain, a vignette); macOS picks the frame from the sun's position at your location,
+             so it follows the seasons, not the light/dark appearance. Drawn by a
              small Swift helper compiled once into ~/.cache/theme-switcher (needs swiftc,
              part of the Xcode Command Line Tools). Applied to every Space and display by
              updating macOS's wallpaper store (Index.plist, backed up once) and restarting
@@ -1104,7 +1105,9 @@ WALL_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".
 CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "theme-switcher")
 
 WALLGEN_SWIFT = r"""
-// wallgen <out.heic> <set:0|1> <grain> <frame>... ; frame = time(0-1 of the day) top mid bottom glow alpha vignette
+// wallgen <out.heic> <set:0|1> <spec.json>
+// spec: {"grain": n, "frames": [[top, mid, bottom, glow, alpha, vignette, centre x, centre y], ...],
+//        "solar": [[altitude, azimuth, frame index], ...]}
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -1116,10 +1119,13 @@ func color(_ hex: String, _ a: CGFloat = 1) -> CGColor {
                    blue: CGFloat(v & 255) / 255, alpha: a)
 }
 
-func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int) -> CGImage {
+func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int) -> CGImage {
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-    let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                        space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    // gradients are drawn in 32-bit float and rounded to 8 bits only once, after the grain, so the
+    // grain dithers the rounding (8-bit gradients leave steps that show as bands and rings)
+    let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 32, bytesPerRow: w * 16, space: cs,
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                            | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
     let lin = CGGradient(colorsSpace: cs, colors: [color(c[0]), color(c[1]), color(c[2])] as CFArray,
                          locations: [0, 0.5, 1])!
     ctx.drawLinearGradient(lin, start: CGPoint(x: 0, y: h), end: CGPoint(x: w, y: 0),
@@ -1138,29 +1144,45 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int) -> CGImage {
     // vignette, per pixel: darkening grows smoothly with distance from the centre (no ring)
     let v = Double(c.count > 5 ? c[5] : "0") ?? 0
     // film grain: monochrome, triangular noise in [-grain, grain] (also hides banding)
-    let px = ctx.data!.bindMemory(to: UInt8.self, capacity: w * h * 4)
+    let fp = ctx.data!.bindMemory(to: Float.self, capacity: w * h * 4)
+    let outCtx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                           space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    let px = outCtx.data!.bindMemory(to: UInt8.self, capacity: w * h * 4)
     var s: UInt32 = 2463534242
     let g = max(1, grain)
-    let cx = Double(w) / 2, cy = Double(h) / 2, rx = Double(w) / 2, ry = Double(h) / 2
+    // vignette centre (fractions of width / height from the top-left), defaults to the middle
+    let fx = c.count > 7 ? Double(c[6]) ?? 0.5 : 0.5, fy = c.count > 7 ? Double(c[7]) ?? 0.5 : 0.5
+    let cx = Double(w) * fx, cy = Double(h) * fy, rx = Double(w) / 2, ry = Double(h) / 2
     for i in 0..<(w * h) {
         s ^= s << 13; s ^= s >> 17; s ^= s << 5
         let r1 = Int(s % UInt32(g + 1))
         s ^= s << 13; s ^= s >> 17; s ^= s << 5
         let n = r1 + Int(s % UInt32(g + 1)) - g
         let dx = (Double(i % w) - cx) / rx, dy = (Double(i / w) - cy) / ry
-        let d2 = min(1, (dx * dx + dy * dy) / 2)  // 0 at the centre, 1 in the corners
-        let keep = 1 - v * d2 * (0.6 + 0.4 * d2)
-        for k in 0..<3 { px[i * 4 + k] = UInt8(clamping: Int((Double(px[i * 4 + k]) * keep).rounded()) + n) }
+        // 0 at the centre, ~1 in the corners of a centred frame; keeps easing (never clamps, which
+        // would leave a visible edge) when the centre is off to one side
+        let d2 = (dx * dx + dy * dy) / 2
+        let keep = 1 - v * (1 - exp(-1.6 * d2)) / (1 - exp(-1.6))
+        // small per-channel noise on top breaks up colour steps that HEIC's coarse colour coding shows
+        for k in 0..<3 {
+            var cn = 0
+            if chroma > 0 { s ^= s << 13; s ^= s >> 17; s ^= s << 5; cn = Int(s % UInt32(2 * chroma + 1)) - chroma }
+            let lvl = Double(fp[i * 4 + k]) * 255 * keep + Double(n + cn)
+            px[i * 4 + k] = UInt8(clamping: Int(lvl.rounded()))
+        }
+        px[i * 4 + 3] = 255
     }
-    return ctx.makeImage()!
+    return outCtx.makeImage()!
 }
 
 let args = CommandLine.arguments
-guard args.count >= 11, (args.count - 4) % 7 == 0 else {
-    fputs("usage: wallgen out.heic set grain (time top mid bottom glow alpha vignette)...\n", stderr); exit(2)
+guard args.count == 4, let specData = FileManager.default.contents(atPath: args[3]),
+      let spec = try? JSONSerialization.jsonObject(with: specData) as? [String: Any],
+      let frames = spec["frames"] as? [[String]], let solar = spec["solar"] as? [[Double]] else {
+    fputs("usage: wallgen out.heic set spec.json\n", stderr); exit(2)
 }
-let grain = Int(args[3]) ?? 3
-let frames = stride(from: 4, to: args.count, by: 7).map { Array(args[$0..<($0 + 7)]) }
+let grain = spec["grain"] as? Int ?? 3
+let chromaGrain = spec["chroma_grain"] as? Int ?? 0
 var w = 0, h = 0
 for sc in NSScreen.screens {
     w = max(w, Int(sc.frame.width * sc.backingScaleFactor))
@@ -1173,15 +1195,17 @@ else { fputs("cannot create HEIC\n", stderr); exit(1) }
 let ns = "http://ns.apple.com/namespace/1.0/" as CFString
 let meta = CGImageMetadataCreateMutable()
 CGImageMetadataRegisterNamespaceForPrefix(meta, ns, "apple_desktop" as CFString, nil)
-// time-based dynamic wallpaper (h24): macOS shows frame i from time t (fraction of the day)
-let ti = frames.enumerated().map { ["i": $0.offset, "t": Double($0.element[0]) ?? 0] as [String: Any] }
-let plist = try! PropertyListSerialization.data(fromPropertyList: ["ti": ti], format: .binary, options: 0)
-let tag = CGImageMetadataTagCreate(ns, "apple_desktop" as CFString, "h24" as CFString, .string,
+// solar dynamic wallpaper: macOS shows the frame whose sun position (altitude, azimuth) is
+// closest to the real sun at the Mac's location, so it follows the seasons
+let si = solar.map { ["a": $0[0], "z": $0[1], "i": Int($0[2])] as [String: Any] }
+let plist = try! PropertyListSerialization.data(fromPropertyList: ["si": si], format: .binary, options: 0)
+let tag = CGImageMetadataTagCreate(ns, "apple_desktop" as CFString, "solar" as CFString, .string,
                                    plist.base64EncodedString() as CFString)!
-CGImageMetadataSetTagWithPath(meta, nil, "apple_desktop:h24" as CFString, tag)
-let opts = [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary
+CGImageMetadataSetTagWithPath(meta, nil, "apple_desktop:solar" as CFString, tag)
+let quality = spec["quality"] as? Double ?? 0.92
+let opts = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
 for (i, f) in frames.enumerated() {
-    let img = render(w, h, Array(f[1...6]), grain)
+    let img = render(w, h, f, grain, chromaGrain)
     if i == 0 { CGImageDestinationAddImageAndMetadata(dest, img, meta, opts) }
     else { CGImageDestinationAddImage(dest, img, opts) }
 }
@@ -1218,18 +1242,34 @@ def wallgen():
     return exe
 
 
-# Through the day (fraction of 24h): the dark theme by night, the light theme by day, with
-# warm glows around sunrise and sunset. macOS crossfades between frames by the clock.
+# Follows the sun: the dark theme by night, the light theme by day, warm frames around sunrise
+# and sunset. macOS picks the frame from the sun's real position, so it follows the seasons.
 WALL_GRAIN = "40"  # film grain strength (noise amplitude in 0-255 levels)
-WALL_VIGNETTE = {True: "0.60", False: "0.31"}  # corner darkening: dark frames, light frames
-WALL_DARKEN = 0.40  # light frames are blended this far towards the light theme's text colour + accent
+WALL_VIGNETTE = {True: "0.50", False: "0.31"}  # corner darkening: dark frames, light frames
+# HEIC stores colour coarsely: without a little per-channel noise, subtle hue shifts show as blocks
+WALL_CHROMA_GRAIN = 6
+WALL_QUALITY = 0.88
+WALL_DARK_LIGHTNESS = 0.30  # dark frames: HSL lightness of the (lightened) theme background
+WALL_DARK_SATURATION = 0.85  # ... keeping this share of its saturation
+WALL_DARKEN = 0.50  # light frames are blended this far towards the light theme's text colour + accent
+
+
+def dark_base(p):
+    """Dark frames: the theme's own background colour with its hue and (most of) its saturation,
+    raised to a lighter brightness, so the wallpaper is literally a lighter version of the theme."""
+    import colorsys
+    r, g, b = (v / 255.0 for v in _rgb(p["bg"]))
+    h, l, sat = colorsys.rgb_to_hls(r, g, b)
+    r, g, b = colorsys.hls_to_rgb(h, max(l, WALL_DARK_LIGHTNESS), sat * WALL_DARK_SATURATION)
+    return "#%02x%02x%02x" % tuple(int(round(v * 255)) for v in (r, g, b))
 
 
 def wall_frames(dark, light):
     D, L = dark["p"], light["p"]
 
     def warm(t, p, horizon, glow, alpha, dark_frame):
-        return [mix(p[horizon], p["sel"], 0.30), p["bg"], p["bg_dark"], p[glow], alpha,
+        base = dark_base(p) if dark_frame else p["bg"]
+        return [mix(mix(p[horizon], base, 0.30), base, 0.45), base, base, p[glow], alpha,
                 WALL_VIGNETTE[dark_frame]]
 
     # light frames dim towards the light theme's text colour tinted with its accent, so themes whose
@@ -1243,16 +1283,52 @@ def wall_frames(dark, light):
 
     night = wall_colors(dark) + [WALL_VIGNETTE[True]]
     day = wall_colors(light) + [WALL_VIGNETTE[False]]
-    frames = [
-        ("0.000", night),                                           # 00:00 night
-        ("0.240", warm(0, D, "red", "orange", "0.12", True)),       # 05:45 dawn
-        ("0.300", warm(0, L, "orange", "yellow", "0.14", False)),   # 07:12 sunrise
-        ("0.400", day),                                             # 09:36 day
-        ("0.620", warm(0, L, "blue", "orange", "0.10", False)),     # 14:53 afternoon
-        ("0.740", warm(0, D, "orange", "red", "0.12", True)),       # 17:45 sunset
-        ("0.820", night),                                           # 19:41 evening
-    ]
-    return [(t, darker(c)) for t, c in frames]
+    kinds = {
+        "night": night,
+        # twilight: the night frame (the theme's blue) with only a faint warm glow; tinting the
+        # whole frame orange turns neutral themes (GitHub) brown
+        "dawn": night[:3] + [D["yellow"], "0.08"] + night[5:],     # sun just below the horizon, east
+        "sunrise": warm(0, L, "orange", "yellow", "0.14", False),  # sun low, east
+        "day": day,
+        "afternoon": warm(0, L, "blue", "orange", "0.10", False),  # sun in the west
+        "dusk": night[:3] + [D["orange"], "0.08"] + night[5:],     # sun just below the horizon, west
+    }
+    frames = [darker(kinds["night"]) + ["0.5", "0.5"]]
+    for band, alt in WALL_SUN_BANDS:
+        for az in WALL_SUN_AZIMUTHS:
+            east = az <= 180
+            if band == "twilight":
+                kind = "dawn" if east else "dusk"
+            elif band == "low":
+                kind = "sunrise" if east else "afternoon"
+            else:
+                kind = "day" if az <= 200 else "afternoon"
+            # the light centre follows the sun: east (morning) left, west right; higher sun, higher centre
+            x = 0.5 + (az - 180) / 90.0 * 0.22
+            y = {"twilight": 0.78, "low": 0.66, "high": 0.42}[band]
+            frames.append(darker(kinds[kind]) + ["%.3f" % x, "%.3f" % y])
+    return frames
+
+
+WALL_SUN_AZIMUTHS = (90, 135, 180, 225, 270)
+WALL_SUN_BANDS = (("twilight", -4), ("low", 5), ("high", 25))
+
+
+def wall_solar():
+    """Sun positions -> frame index. macOS picks the entry nearest to the real sun, so a dense
+    grid over the sky makes the choice depend on the sun's height and direction, whatever the
+    season. Frame 0 is night; then one frame per (height band, direction)."""
+    out = []
+    for alt in (-60, -30, -18, -12, -9, -6, -3, -1, 1, 3, 6, 9, 12, 16, 20, 25, 30, 40, 50, 60, 70):
+        for az in range(0, 360, 15):
+            if alt < -10:
+                i = 0
+            else:
+                band = 0 if alt < 0 else (1 if alt < 12 else 2)
+                near = min(range(len(WALL_SUN_AZIMUTHS)), key=lambda k: abs(WALL_SUN_AZIMUTHS[k] - az))
+                i = 1 + band * len(WALL_SUN_AZIMUTHS) + near
+            out.append([alt, az, i])
+    return out
 
 
 def wall_colors(t):
@@ -1261,7 +1337,11 @@ def wall_colors(t):
     # Built from the theme's own surfaces so it blends with terminal and editor windows:
     # selection colour (lightly tinted) -> editor background -> sidebar background, plus a faint glow.
     tint, glow = p["wall"].split(",") if "wall" in p else ("blue", "accent")
-    return [mix(p[tint], p["sel"], 0.18), p["bg"], p["bg_dark"], p[glow], "0.12" if dark else "0.14"]
+    # mostly one theme surface: a soft tint in one corner, the vignette shapes the rest. Dark
+    # backgrounds are too close to black to darken visibly, so dark frames sit on the slightly
+    # lighter line-highlight colour and the vignette takes the edges down from there.
+    base = dark_base(p) if dark else p["bg"]
+    return [mix(mix(p[tint], p["sel"], 0.18), base, 0.45), base, base, p[glow], "0.12" if dark else "0.14"]
 
 
 WALL_STORE = os.path.join(HOME, "Library", "Application Support", "com.apple.wallpaper", "Store", "Index.plist")
@@ -1334,13 +1414,17 @@ def apply_wallpaper(dark, light, state):
         WARNINGS.append("wallpaper: needs swiftc (xcode-select --install), skipped")
         return
     import hashlib
-    args = [WALL_GRAIN]
-    for t, colors in wall_frames(dark, light):
-        args += [t] + colors
-    tag = hashlib.sha1(" ".join(args).encode()).hexdigest()[:6]
+    spec = {"grain": int(WALL_GRAIN), "chroma_grain": WALL_CHROMA_GRAIN, "quality": WALL_QUALITY,
+            "frames": wall_frames(dark, light), "solar": wall_solar()}
+    blob = json.dumps(spec, sort_keys=True)
+    tag = hashlib.sha1(blob.encode()).hexdigest()[:6]
     path = os.path.join(WALL_DIR, "ts-%s-%s-%s.heic" % (dark["name"], light["name"], tag))
     os.makedirs(WALL_DIR, exist_ok=True)
-    r = subprocess.run([exe, path, "1"] + args, capture_output=True, text=True, timeout=300)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    spec_file = os.path.join(CACHE_DIR, "wallpaper-spec.json")
+    with open(spec_file, "w") as f:
+        f.write(blob)
+    r = subprocess.run([exe, path, "1", spec_file], capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
         WARNINGS.append("wallpaper: " + (r.stderr.strip() or "helper failed"))
         return
