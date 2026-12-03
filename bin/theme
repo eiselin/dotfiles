@@ -30,8 +30,9 @@ What gets written (backups of files we did not write go next to them as *.bak-th
              its OS-dark/OS-light themes. Vivaldi rewrites that file when it quits, so a running
              Vivaldi is quit cleanly and reopened (it restores your last session); if it is set
              to start without the last session, it is left alone and you are told to quit it.
-  wallpaper  ~/.local/share/theme-switcher/wallpapers/ts-*.heic: one dynamic HEIC holding the
-             light and the dark gradient, so macOS swaps it with the appearance. Drawn by a
+  wallpaper  ~/.local/share/theme-switcher/wallpapers/ts-*.heic: one time-based dynamic HEIC
+             (dark theme at night, light theme by day, warm frames at sunrise and sunset, film
+             grain, a vignette); macOS steps through it by the clock, not by the light/dark appearance. Drawn by a
              small Swift helper compiled once into ~/.cache/theme-switcher (needs swiftc,
              part of the Xcode Command Line Tools). Applied to every Space and display by
              updating macOS's wallpaper store (Index.plist, backed up once) and restarting
@@ -60,7 +61,7 @@ DEFAULT_STATE = {"dark": "tokyonight-night", "light": "catppuccin-latte"}
 # purple, accent; optional: cursor, author (lazygit author colour), row (current-row
 # highlight in lazygit and yazi; defaults to sel, nudged towards fg until it stands out
 # from bg, see row_color), wall (the two palette colours the
-# wallpaper gradient is tinted with, as "tint,glow"; defaults to blue,purple).
+# wallpaper gradient is tinted with, as "tint,glow"; defaults to blue,accent).
 # ansi = the 16 terminal colours (derived from the palette when omitted).
 
 NVIM_PLUGINS = {
@@ -1049,7 +1050,7 @@ WALL_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".
 CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "theme-switcher")
 
 WALLGEN_SWIFT = r"""
-// wallgen <out.heic> <set:0|1> <light: top mid bottom glow alpha> <dark: top mid bottom glow alpha>
+// wallgen <out.heic> <set:0|1> <grain> <frame>... ; frame = time(0-1 of the day) top mid bottom glow alpha vignette
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -1061,7 +1062,7 @@ func color(_ hex: String, _ a: CGFloat = 1) -> CGColor {
                    blue: CGFloat(v & 255) / 255, alpha: a)
 }
 
-func render(_ w: Int, _ h: Int, _ c: [String]) -> CGImage {
+func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int) -> CGImage {
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
     let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                         space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
@@ -1070,24 +1071,42 @@ func render(_ w: Int, _ h: Int, _ c: [String]) -> CGImage {
     ctx.drawLinearGradient(lin, start: CGPoint(x: 0, y: h), end: CGPoint(x: w, y: 0),
                            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     let a = CGFloat(Double(c[4]) ?? 0.15)
-    let glow = CGGradient(colorsSpace: cs, colors: [color(c[3], a), color(c[3], 0)] as CFArray,
-                          locations: [0, 1])!
+    // eased falloff (smoothstep to 0 at the rim): a linear fade stops with a kink that shows as an arc
+    var gcols: [CGColor] = [], glocs: [CGFloat] = []
+    for i in 0...48 {
+        let r = CGFloat(i) / 48, x = 1 - r
+        gcols.append(color(c[3], a * x * x * (3 - 2 * x))); glocs.append(r)
+    }
+    let glow = CGGradient(colorsSpace: cs, colors: gcols as CFArray, locations: glocs)!
     let centre = CGPoint(x: CGFloat(w) * 0.15, y: CGFloat(h) * 0.05)
     ctx.drawRadialGradient(glow, startCenter: centre, startRadius: 0, endCenter: centre,
                            endRadius: CGFloat(max(w, h)) * 0.8, options: [])
-    // light dither against banding
+    // vignette, per pixel: darkening grows smoothly with distance from the centre (no ring)
+    let v = Double(c.count > 5 ? c[5] : "0") ?? 0
+    // film grain: monochrome, triangular noise in [-grain, grain] (also hides banding)
     let px = ctx.data!.bindMemory(to: UInt8.self, capacity: w * h * 4)
     var s: UInt32 = 2463534242
+    let g = max(1, grain)
+    let cx = Double(w) / 2, cy = Double(h) / 2, rx = Double(w) / 2, ry = Double(h) / 2
     for i in 0..<(w * h) {
         s ^= s << 13; s ^= s >> 17; s ^= s << 5
-        let n = Int(s % 3) - 1
-        for k in 0..<3 { px[i * 4 + k] = UInt8(clamping: Int(px[i * 4 + k]) + n) }
+        let r1 = Int(s % UInt32(g + 1))
+        s ^= s << 13; s ^= s >> 17; s ^= s << 5
+        let n = r1 + Int(s % UInt32(g + 1)) - g
+        let dx = (Double(i % w) - cx) / rx, dy = (Double(i / w) - cy) / ry
+        let d2 = min(1, (dx * dx + dy * dy) / 2)  // 0 at the centre, 1 in the corners
+        let keep = 1 - v * d2 * (0.6 + 0.4 * d2)
+        for k in 0..<3 { px[i * 4 + k] = UInt8(clamping: Int((Double(px[i * 4 + k]) * keep).rounded()) + n) }
     }
     return ctx.makeImage()!
 }
 
 let args = CommandLine.arguments
-guard args.count == 13 else { fputs("usage: wallgen out.heic set light(5) dark(5)\n", stderr); exit(2) }
+guard args.count >= 11, (args.count - 4) % 7 == 0 else {
+    fputs("usage: wallgen out.heic set grain (time top mid bottom glow alpha vignette)...\n", stderr); exit(2)
+}
+let grain = Int(args[3]) ?? 3
+let frames = stride(from: 4, to: args.count, by: 7).map { Array(args[$0..<($0 + 7)]) }
 var w = 0, h = 0
 for sc in NSScreen.screens {
     w = max(w, Int(sc.frame.width * sc.backingScaleFactor))
@@ -1095,18 +1114,23 @@ for sc in NSScreen.screens {
 }
 if w == 0 { w = 3840; h = 2400 }
 let url = URL(fileURLWithPath: args[1])
-guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.heic.identifier as CFString, 2, nil)
+guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.heic.identifier as CFString, frames.count, nil)
 else { fputs("cannot create HEIC\n", stderr); exit(1) }
 let ns = "http://ns.apple.com/namespace/1.0/" as CFString
 let meta = CGImageMetadataCreateMutable()
 CGImageMetadataRegisterNamespaceForPrefix(meta, ns, "apple_desktop" as CFString, nil)
-let plist = try! PropertyListSerialization.data(fromPropertyList: ["l": 0, "d": 1], format: .binary, options: 0)
-let tag = CGImageMetadataTagCreate(ns, "apple_desktop" as CFString, "apr" as CFString, .string,
+// time-based dynamic wallpaper (h24): macOS shows frame i from time t (fraction of the day)
+let ti = frames.enumerated().map { ["i": $0.offset, "t": Double($0.element[0]) ?? 0] as [String: Any] }
+let plist = try! PropertyListSerialization.data(fromPropertyList: ["ti": ti], format: .binary, options: 0)
+let tag = CGImageMetadataTagCreate(ns, "apple_desktop" as CFString, "h24" as CFString, .string,
                                    plist.base64EncodedString() as CFString)!
-CGImageMetadataSetTagWithPath(meta, nil, "apple_desktop:apr" as CFString, tag)
+CGImageMetadataSetTagWithPath(meta, nil, "apple_desktop:h24" as CFString, tag)
 let opts = [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary
-CGImageDestinationAddImageAndMetadata(dest, render(w, h, Array(args[3...7])), meta, opts)
-CGImageDestinationAddImage(dest, render(w, h, Array(args[8...12])), opts)
+for (i, f) in frames.enumerated() {
+    let img = render(w, h, Array(f[1...6]), grain)
+    if i == 0 { CGImageDestinationAddImageAndMetadata(dest, img, meta, opts) }
+    else { CGImageDestinationAddImage(dest, img, opts) }
+}
 guard CGImageDestinationFinalize(dest) else { fputs("cannot write HEIC\n", stderr); exit(1) }
 if args[2] == "1" {
     for sc in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(url, for: sc, options: [:]) }
@@ -1140,12 +1164,50 @@ def wallgen():
     return exe
 
 
+# Through the day (fraction of 24h): the dark theme by night, the light theme by day, with
+# warm glows around sunrise and sunset. macOS crossfades between frames by the clock.
+WALL_GRAIN = "40"  # film grain strength (noise amplitude in 0-255 levels)
+WALL_VIGNETTE = {True: "0.60", False: "0.31"}  # corner darkening: dark frames, light frames
+WALL_DARKEN = 0.40  # light frames are blended this far towards the light theme's text colour + accent
+
+
+def wall_frames(dark, light):
+    D, L = dark["p"], light["p"]
+
+    def warm(t, p, horizon, glow, alpha, dark_frame):
+        return [mix(p[horizon], p["sel"], 0.30), p["bg"], p["bg_dark"], p[glow], alpha,
+                WALL_VIGNETTE[dark_frame]]
+
+    # light frames dim towards the light theme's text colour tinted with its accent, so themes whose
+    # text is neutral (GitHub) turn a hue of their own instead of plain grey
+    dim_to = mix(L["accent"], L["fg"], 0.30)
+
+    def darker(frame):  # light frames only
+        if frame[-1] == WALL_VIGNETTE[True]:
+            return frame  # dark frames are the dark theme's exact backgrounds
+        return [mix(dim_to, c, WALL_DARKEN) for c in frame[:3]] + frame[3:]
+
+    night = wall_colors(dark) + [WALL_VIGNETTE[True]]
+    day = wall_colors(light) + [WALL_VIGNETTE[False]]
+    frames = [
+        ("0.000", night),                                           # 00:00 night
+        ("0.240", warm(0, D, "red", "orange", "0.12", True)),       # 05:45 dawn
+        ("0.300", warm(0, L, "orange", "yellow", "0.14", False)),   # 07:12 sunrise
+        ("0.400", day),                                             # 09:36 day
+        ("0.620", warm(0, L, "blue", "orange", "0.10", False)),     # 14:53 afternoon
+        ("0.740", warm(0, D, "orange", "red", "0.12", True)),       # 17:45 sunset
+        ("0.820", night),                                           # 19:41 evening
+    ]
+    return [(t, darker(c)) for t, c in frames]
+
+
 def wall_colors(t):
     p = t["p"]
     dark = t["appearance"] == "dark"
-    tint, glow = p.get("wall", "blue,purple").split(",")
-    return [mix(p[tint], p["bg"], 0.35 if dark else 0.40), p["bg"], p["bg_dark"],
-            p[glow], "0.28" if dark else "0.26"]
+    # Built from the theme's own surfaces so it blends with terminal and editor windows:
+    # selection colour (lightly tinted) -> editor background -> sidebar background, plus a faint glow.
+    tint, glow = p["wall"].split(",") if "wall" in p else ("blue", "accent")
+    return [mix(p[tint], p["sel"], 0.18), p["bg"], p["bg_dark"], p[glow], "0.12" if dark else "0.14"]
 
 
 WALL_STORE = os.path.join(HOME, "Library", "Application Support", "com.apple.wallpaper", "Store", "Index.plist")
@@ -1218,11 +1280,13 @@ def apply_wallpaper(dark, light, state):
         WARNINGS.append("wallpaper: needs swiftc (xcode-select --install), skipped")
         return
     import hashlib
-    args = wall_colors(light) + wall_colors(dark)
+    args = [WALL_GRAIN]
+    for t, colors in wall_frames(dark, light):
+        args += [t] + colors
     tag = hashlib.sha1(" ".join(args).encode()).hexdigest()[:6]
     path = os.path.join(WALL_DIR, "ts-%s-%s-%s.heic" % (dark["name"], light["name"], tag))
     os.makedirs(WALL_DIR, exist_ok=True)
-    r = subprocess.run([exe, path, "1"] + args, capture_output=True, text=True, timeout=120)
+    r = subprocess.run([exe, path, "1"] + args, capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
         WARNINGS.append("wallpaper: " + (r.stderr.strip() or "helper failed"))
         return
