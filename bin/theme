@@ -17,6 +17,8 @@ this one file to another Mac brings every theme along.
   theme pick                  choose interactively: search, preview pane with sample code, and
                               herdr-app + nvim switch live as you move (enter: apply, esc: undo).
                               Without fzf: a plain numbered list.
+  theme mode [dark|light]     switch macOS between dark and light (no argument: toggle);
+                              the menu-bar app does the same with ⌃⌥⌘D
   theme wallpaper on|off      matching gradient wallpaper (default on)
   theme wallpaper preview     all frames of the current wallpaper on one sheet, in Preview
   theme menubar [install]     menu-bar switcher (install: also start it at login;
@@ -612,14 +614,53 @@ def have(cmd):
 HERDR = os.path.join(XDG, "herdr-app")
 
 
+HERDR_FRAME_STEP = 8.0  # perceived lightness (CIELAB L*) between the frame + inactive tabs and the active pane
+
+
+def lstar(c):
+    y = _lum(c)
+    return 116 * y ** (1 / 3.0) - 16 if y > 0.008856 else 903.3 * y
+
+
+def push_l(c, toward, ref, step):
+    """`c` moved towards `toward` just far enough to be `step` L* away from `ref`."""
+    for i in range(101):
+        m = mix(toward, c, i / 100.0)
+        if abs(lstar(m) - lstar(ref)) >= step:
+            return m
+    return mix(toward, c, 1.0)
+
+
+def herdr_frame(t):
+    """(chrome, raised) for herdr-app. In the standard layout the window frame and inactive tabs
+    are `chrome`, the active tab `raised`, the active pane `background`; many palettes keep these
+    within a hair of each other. The frame moves away from the background until it is
+    HERDR_FRAME_STEP L* apart: darker in dark themes (lighter when the background is near-black),
+    towards the text colour in light themes. The active tab belongs with the active pane: it keeps
+    the theme's own tab colour when that lies on the pane's side, otherwise it takes the pane colour."""
+    p = t["p"]
+    dark = t["appearance"] == "dark"
+    bg, chrome, raised = p["bg"], p["bg_dark"], p["bg_hl"]
+    if abs(lstar(chrome) - lstar(bg)) < HERDR_FRAME_STEP:
+        if dark and lstar(chrome) <= lstar(bg) and lstar(bg) >= HERDR_FRAME_STEP + 1:
+            chrome = push_l(chrome, "#000000", bg, HERDR_FRAME_STEP)
+        else:
+            chrome = push_l(chrome, p["fg"], bg, HERDR_FRAME_STEP)
+    side = lstar(chrome) - lstar(bg)
+    if (lstar(raised) - lstar(bg)) * side > 0 or abs(lstar(raised) - lstar(chrome)) < HERDR_FRAME_STEP:
+        raised = bg  # the theme's tab colour sits between pane and frame: use the pane's own colour
+    return chrome, raised
+
+
 def herdr_theme(t):
     p = t["p"]
+    chrome, raised = herdr_frame(t)
     return {
         "background": p["bg"], "foreground": p["fg"], "selection": p["sel"],
         "cursor": p.get("cursor", p["fg"]), "ansi": ansi16(t),
         "colors": {
-            "canvas": p["bg_dark"], "chrome": p["bg_dark"], "surface": p["bg"],
-            "popover": p["bg_dark"], "raised": p["bg_hl"], "hover": p["bg_hl"],
+            "canvas": p["bg_dark"], "chrome": chrome, "surface": p["bg"],
+            "popover": p["bg_dark"], "raised": raised, "hover": p["bg_hl"],
             # selected: the shown tab in the terminals bar, picker rows; same as lazygit/yazi rows
             "selected": row_color(p), "border": p["bg_hl"], "input": p["surface"],
             "muted": p["muted"], "dim": p["comment"], "accent": p.get("focus", p["accent"]),
@@ -1397,6 +1438,12 @@ func sheet(_ input: String, _ output: String, _ labels: [String]) {
 let args = CommandLine.arguments
 // wallgen sheet <in.heic> <out.png> [index=label ...]: frames on one contact sheet
 if args.count >= 4 && args[1] == "sheet" { sheet(args[2], args[3], Array(args.dropFirst(4))); exit(0) }
+if args.count >= 3 && args[1] == "set" {  // wallgen set <file>: show an already rendered wallpaper
+    let url = URL(fileURLWithPath: args[2])
+    for sc in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(url, for: sc, options: [:]) }
+    RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+    exit(0)
+}
 guard args.count == 4, let specData = FileManager.default.contents(atPath: args[3]),
       let spec = try? JSONSerialization.jsonObject(with: specData) as? [String: Any],
       let frames = spec["frames"] as? [[String]], let solar = spec["solar"] as? [[Double]] else {
@@ -1461,6 +1508,53 @@ def compile_swift(name, source, note):
         if old.startswith(name + "-") and old != os.path.basename(exe):
             os.remove(os.path.join(CACHE_DIR, old))
     return exe
+
+
+# Switches macOS appearance the way Control Centre does (SkyLight), so it needs no Automation
+# permission and leaves "Automatic" on. Falls back to System Events when that call is missing.
+APPEARANCE_SWIFT = r"""
+import Foundation
+
+typealias SetMode = @convention(c) (Bool) -> Void
+typealias GetMode = @convention(c) () -> Bool
+
+func isDark() -> Bool {
+    UserDefaults(suiteName: ".GlobalPreferences")?.string(forKey: "AppleInterfaceStyle") == "Dark"
+}
+
+let want = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "toggle"
+let sky = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
+let current: Bool = {
+    if let g = dlsym(sky, "SLSGetAppearanceThemeLegacy") { return unsafeBitCast(g, to: GetMode.self)() }
+    return isDark()
+}()
+let dark = want == "dark" ? true : want == "light" ? false : !current
+if let s = dlsym(sky, "SLSSetAppearanceThemeLegacy") {
+    unsafeBitCast(s, to: SetMode.self)(dark)
+} else {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    p.arguments = ["-e", "tell application \"System Events\" to tell appearance preferences to set dark mode to \(dark)"]
+    try? p.run()
+    p.waitUntilExit()
+}
+print(dark ? "dark" : "light")
+"""
+
+
+def cmd_mode(want):
+    exe = compile_swift("appearance", APPEARANCE_SWIFT, "appearance helper")
+    if exe:
+        out = subprocess.run([exe, want], capture_output=True, text=True).stdout.strip()
+    else:
+        dark = {"dark": "true", "light": "false"}.get(want, "not dark mode")
+        subprocess.run(["osascript", "-e", "tell application \"System Events\" to tell appearance "
+                        "preferences to set dark mode to %s" % dark], capture_output=True)
+        out = "dark" if macos_dark() else "light"
+    print("macOS is now %s" % (out or ("dark" if macos_dark() else "light")))
+    follow_appearance()
+    for w in WARNINGS:
+        print(w)
 
 
 def wallgen():
@@ -1528,50 +1622,61 @@ def dark_base(p, lum=None):
     return tone(h, sat, lum or WALL_DARK_LUM)
 
 
-# The day as a gradual curve: (name, upper sun altitude of the band, luminance, vignette, light theme?,
-# light centre height, glow height). Below the first band it is night. The hue switches from the
-# dark to the light theme at sunrise, where the brightness is still low, so that step stays small.
+# One wallpaper per appearance, both following the sun: in dark mode it is built from the dark
+# theme, in light mode from the light theme, and swapped when macOS switches (the menu-bar app
+# watches for that; `theme mode` swaps it too). Per band: (name, upper sun altitude, light centre
+# height, glow height). Below WALL_NIGHT_BELOW it is night.
 WALL_BANDS = (
-    ("deep twilight", -6, 0.075, 0.56, False, 0.84, 1.00),
-    ("twilight", 0, 0.100, 0.52, False, 0.78, 1.00),
-    ("golden hour", 6, 0.170, 0.46, True, 0.70, 0.92),
-    ("low sun", 15, 0.260, 0.41, True, 0.62, 0.82),
-    ("mid sun", 30, 0.360, 0.37, True, 0.50, 0.62),
-    ("high sun", 90, 0.420, 0.35, True, 0.42, 0.45),
+    ("deep twilight", -6, 0.84, 1.00),
+    ("twilight", 0, 0.78, 1.00),
+    ("golden hour", 6, 0.70, 0.92),
+    ("low sun", 15, 0.62, 0.82),
+    ("mid sun", 30, 0.50, 0.62),
+    ("high sun", 90, 0.42, 0.45),
 )
+# (luminance, vignette) for night, then each band: a gentle arc, no jumps at sunrise or sunset.
+# Dark mode stays dark (a lighter midday); light mode is lighter but still dims at night.
+WALL_CURVES = {
+    "dark": ((0.065, 0.58), (0.073, 0.57), (0.088, 0.55), (0.112, 0.52), (0.145, 0.48), (0.185, 0.45),
+             (0.225, 0.42)),
+    "light": ((0.150, 0.50), (0.172, 0.48), (0.208, 0.46), (0.268, 0.43), (0.335, 0.39), (0.410, 0.36),
+              (0.480, 0.34)),
+}
 WALL_NIGHT_BELOW = -12  # sun altitude below which it is night
 WALL_SUN_AZIMUTHS = (90, 180, 270)  # east, south, west: where the glow and the light centre sit
+WALL_MODES = ("dark", "light")
 
 
-def wall_frames(dark, light):
+def wall_frames(dark, light, mode="dark"):
     """Frames: [top, mid, bottom, glow, glow alpha, vignette, centre x, centre y, glow x, glow y, west].
-    Frame 0 is night; then one per (band, direction). Each frame sits on its theme's background hue
-    at the band's perceived brightness; glow, tint side and light centre follow the sun."""
-    D, L = dark["p"], light["p"]
-    hues = {False: hue_source(D, "bg"), True: hue_source(L, "bg", light=True)}
-    tint_d, glow_d = D["wall"].split(",") if "wall" in D else ("blue", "accent")
-    tint_l, glow_l = L["wall"].split(",") if "wall" in L else ("blue", "accent")
+    Frame 0 is night; then one per (band, direction). Every frame sits on the theme's background
+    hue (the dark theme's in dark mode, the light theme's in light mode) at the band's perceived
+    brightness; glow, tint side and light centre follow the sun, warm around sunrise and sunset."""
+    lightmode = mode == "light"
+    p = (light if lightmode else dark)["p"]
+    h, sat = hue_source(p, "bg", light=lightmode)
+    tint, glow = p["wall"].split(",") if "wall" in p else ("blue", "accent")
+    curve = WALL_CURVES[mode]
 
-    def frame(light_frame, lum, vignette, tint, glow, alpha):
-        p = L if light_frame else D
-        base = tone(hues[light_frame][0], hues[light_frame][1], lum)
+    def frame(lum, vignette, tint, glow, alpha):
+        base = tone(h, sat, lum)
         corner = mix(retone(p[tint], lum * 1.25, 0.6), base, 0.45)
         return [corner, base, base, p[glow], alpha, "%.2f" % vignette]
 
-    frames = [frame(False, WALL_DARK_LUM, float(WALL_VIGNETTE[True]), tint_d, glow_d, "0.12")
-              + ["0.5", "0.5", "0.15", "0.95", "0"]]
-    for name, _, lum, vig, light_frame, cy, gy in WALL_BANDS:
+    frames = [frame(curve[0][0], curve[0][1], tint, glow, "0.12") + ["0.5", "0.5", "0.15", "0.95", "0"]]
+    for k, (name, _, cy, gy) in enumerate(WALL_BANDS):
+        lum, vig = curve[k + 1]
         for az in WALL_SUN_AZIMUTHS:
             west = az > 180
             warm = "orange"  # sunrise and sunset glow (a theme's yellow is often dark mustard: reads olive)
             if name in ("deep twilight", "twilight"):
-                f = frame(False, lum, vig, tint_d, warm, "0.06" if name == "deep twilight" else "0.10")
+                f = frame(lum, vig, tint, warm, "0.06" if name == "deep twilight" else "0.10")
             elif name == "golden hour":
-                f = frame(True, lum, vig, "orange", warm, "0.14")
+                f = frame(lum, vig, "orange", warm, "0.14")
             elif name == "low sun":
-                f = frame(True, lum, vig, tint_l, warm, "0.12")
+                f = frame(lum, vig, tint, warm, "0.12")
             else:
-                f = frame(True, lum, vig, tint_l, glow_l, "0.14")
+                f = frame(lum, vig, tint, glow, "0.14")
             x = 0.5 + (az - 180) / 90.0 * 0.22
             gx = min(0.92, max(0.08, 0.5 + (az - 180) / 90.0 * 0.40))
             frames.append(f + ["%.3f" % x, "%.3f" % cy, "%.3f" % gx, "%.3f" % gy, "1" if west else "0"])
@@ -1669,14 +1774,54 @@ def wallpaper_all_spaces(path):
     return None
 
 
-def wallpaper_target(dark, light):
-    """(file the wallpaper for this pair is rendered to, its spec as JSON)."""
+def current_mode():
+    return "dark" if macos_dark() else "light"
+
+
+def wallpaper_target(dark, light, mode=None):
+    """(file the wallpaper for this pair and appearance is rendered to, its spec as JSON)."""
     import hashlib
+    mode = mode or current_mode()
     spec = {"grain": int(WALL_GRAIN), "chroma_grain": WALL_CHROMA_GRAIN, "quality": WALL_QUALITY,
-            "frames": wall_frames(dark, light), "solar": wall_solar()}
+            "frames": wall_frames(dark, light, mode), "solar": wall_solar()}
     blob = json.dumps(spec, sort_keys=True)
     tag = hashlib.sha1(blob.encode()).hexdigest()[:6]
-    return os.path.join(WALL_DIR, "ts-%s-%s-%s.heic" % (dark["name"], light["name"], tag)), blob
+    name = (dark if mode == "dark" else light)["name"]
+    return os.path.join(WALL_DIR, "ts-%s-%s-%s.heic" % (mode, name, tag)), blob
+
+
+WALL_SHOWN = os.path.join(CACHE_DIR, "wallpaper-shown")
+
+
+def show_wallpaper(path, force=False):
+    """Put an already rendered wallpaper on every Space (skipped when it is already shown)."""
+    if not force and os.path.exists(WALL_SHOWN) and read(WALL_SHOWN).strip() == path:
+        return
+    exe = wallgen()
+    if not exe:
+        return
+    subprocess.run([exe, "set", path], capture_output=True, timeout=30)
+    problem = wallpaper_all_spaces(path)
+    if problem:
+        WARNINGS.append("wallpaper: set on the current Space only (%s)" % problem)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    with open(WALL_SHOWN, "w") as f:
+        f.write(path)
+
+
+def follow_appearance():
+    """macOS switched dark/light: show the matching wallpaper (render it first if it is missing)."""
+    st = load_state()
+    if not st.get("wallpaper", True) or sys.platform != "darwin" or not claim("wallpaper-mode"):
+        return
+    try:
+        path, _ = wallpaper_target(THEMES[st["dark"]], THEMES[st["light"]])
+        if os.path.exists(path):
+            show_wallpaper(path)
+        else:
+            spawn("_wallpaper")
+    finally:
+        release("wallpaper-mode")
 
 
 def wall_sheet_entries():
@@ -1709,22 +1854,28 @@ def apply_wallpaper(dark, light, state):
     if not exe:
         WARNINGS.append("wallpaper: needs swiftc (xcode-select --install), skipped")
         return
-    path, blob = wallpaper_target(dark, light)
     os.makedirs(WALL_DIR, exist_ok=True)
     os.makedirs(CACHE_DIR, exist_ok=True)
-    spec_file = os.path.join(CACHE_DIR, "wallpaper-spec.json")
-    with open(spec_file, "w") as f:
-        f.write(blob)
-    r = subprocess.run([exe, path, "1", spec_file], capture_output=True, text=True, timeout=300)
-    if r.returncode != 0:
-        WARNINGS.append("wallpaper: " + (r.stderr.strip() or "helper failed"))
-        return
-    CHANGED.append("wallpaper")
-    problem = wallpaper_all_spaces(path)
-    if problem:
-        WARNINGS.append("wallpaper: set on the current Space only (%s)" % problem)
+    now = current_mode()
+    keep = []
+    for mode in sorted(WALL_MODES, key=lambda m: m != now):  # the one on screen first
+        path, blob = wallpaper_target(dark, light, mode)
+        keep.append(os.path.basename(path))
+        if os.path.exists(path):
+            continue
+        spec_file = os.path.join(CACHE_DIR, "wallpaper-spec-%s.json" % mode)
+        with open(spec_file, "w") as f:
+            f.write(blob)
+        r = subprocess.run([exe, path, "0", spec_file], capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            WARNINGS.append("wallpaper: " + (r.stderr.strip() or "helper failed"))
+            return
+        if mode == now:
+            show_wallpaper(path, force=True)
+            CHANGED.append("wallpaper")
+    show_wallpaper(wallpaper_target(dark, light, current_mode())[0])  # appearance may have changed meanwhile
     for old in os.listdir(WALL_DIR):
-        if old.startswith("ts-") and old.endswith(".heic") and old != os.path.basename(path):
+        if old.startswith("ts-") and old.endswith(".heic") and old not in keep:
             os.remove(os.path.join(WALL_DIR, old))
 
 
@@ -1920,14 +2071,15 @@ def start_wallpaper(dark, light, state):
     """Wallpaper in the background (it takes a while); returns a note for the summary."""
     if not state.get("wallpaper", True) or sys.platform != "darwin":
         return None
-    path, _ = wallpaper_target(dark, light)
-    if os.path.exists(path):
-        return None  # this exact wallpaper is already rendered and set
+    paths = [wallpaper_target(dark, light, m)[0] for m in WALL_MODES]
+    if all(os.path.exists(x) for x in paths):
+        show_wallpaper(wallpaper_target(dark, light)[0])  # both rendered: just show the right one
+        return None
     if NOW:
         apply_wallpaper(dark, light, state)
         return None
     spawn("_wallpaper")
-    return "wallpaper is being rendered in the background (about 20 s)"
+    return "wallpaper is being rendered in the background (about 40 s)"
 
 
 def restart_yazis():
@@ -1969,7 +2121,8 @@ _theme() {
   cmds=('list:list every theme' 'pick:choose interactively, with live preview'
         'set:set a family, or a dark and a light theme' 'dark:change the dark half'
         'light:change the light half' 'apply:regenerate everything (--now: restart Vivaldi too)'
-        'wallpaper:on, off or preview' 'menubar:menu-bar switcher (install / uninstall)')
+        'wallpaper:on, off or preview' 'menubar:menu-bar switcher (install / uninstall)'
+        'mode:switch macOS dark/light (toggle, dark or light)')
   fams=(%s)
   darks=(%s)
   lights=(%s)
@@ -1989,6 +2142,7 @@ _theme() {
     light) (( CURRENT == 3 )) && _describe -t light 'light theme' lights ;;
     wallpaper) (( CURRENT == 3 )) && compadd on off preview ;;
     menubar) (( CURRENT == 3 )) && compadd install uninstall ;;
+    mode) (( CURRENT == 3 )) && compadd dark light toggle ;;
     apply) compadd -- --now ;;
   esac
 }
@@ -2637,16 +2791,26 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.target = self
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.toolTip = "Themes (\(App.hotKeyLabel)) · right-click for more"
+        item.button?.toolTip = "Themes (\(App.hotKeyLabel)) · dark/light \(App.modeKeyLabel) · right-click for more"
         registerHotKey()
+        // macOS switched dark/light (Control Centre, Automatic, ⌃⌥⌘D): show the matching wallpaper
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
+                                                            object: nil, queue: .main) { _ in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { _ = run(["_wallpaper-mode"]) }
+        }
     }
 
     // Global shortcut ⌃⌥⌘T opens the search window. Carbon hot keys need no Accessibility permission,
     // so this also works on a managed Mac.
     var hotKey: EventHotKeyRef?
+    var modeKey: EventHotKeyRef?
+    static let modeKeyLabel = "⌃⌥⌘D"
     lazy var picker = Picker { [weak self] args in self?.perform(args) }
 
     @objc func openPicker() { picker.toggle() }
+
+    // macOS dark/light, like Control Centre (no Automation permission; "Automatic" stays on)
+    @objc func toggleMode() { perform(["mode", "toggle"]) }
 
     @objc func clicked() {
         let e = NSApp.currentEvent
@@ -2662,12 +2826,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, ud in
-            guard let ud = ud else { return noErr }
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, ud in
+            guard let ud = ud, let event = event else { return noErr }
+            var hk = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
             let app = Unmanaged<App>.fromOpaque(ud).takeUnretainedValue()
-            DispatchQueue.main.async { app.picker.toggle() }
+            DispatchQueue.main.async { if hk.id == 2 { app.toggleMode() } else { app.picker.toggle() } }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
+        let mid = EventHotKeyID(signature: OSType(0x54484d45), id: 2)
+        if RegisterEventHotKey(UInt32(kVK_ANSI_D), UInt32(controlKey | optionKey | cmdKey), mid,
+                               GetApplicationEventTarget(), 0, &modeKey) != noErr {
+            NSLog("theme-menubar: shortcut %@ is taken", App.modeKeyLabel)
+        }
         let id = EventHotKeyID(signature: OSType(0x54484d45), id: 1)  // 'THME'
         let status = RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(controlKey | optionKey | cmdKey), id,
                                          GetApplicationEventTarget(), 0, &hotKey)
@@ -2696,6 +2868,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         find.target = self
         if hotKey != nil { subtitle(find, App.hotKeyLabel) }
         m.addItem(find)
+        let dark = UserDefaults(suiteName: ".GlobalPreferences")?.string(forKey: "AppleInterfaceStyle") == "Dark"
+        let mode = NSMenuItem(title: dark ? "Switch to Light" : "Switch to Dark", action: #selector(toggleMode), keyEquivalent: "")
+        mode.target = self
+        mode.image = NSImage(systemSymbolName: dark ? "sun.max" : "moon", accessibilityDescription: nil)
+        if modeKey != nil { subtitle(mode, App.modeKeyLabel) }
+        m.addItem(mode)
+        m.addItem(.separator())
         m.addItem(entry("Preview wallpaper frames", ["wallpaper", "preview"]))
         m.addItem(entry("Re-apply everything", ["apply"]))
         m.addItem(.separator())
@@ -2962,7 +3141,7 @@ def main(argv):
         NOW = True
         argv = [a for a in argv if a != "--now"]
     hidden = {"_live": lambda a: cmd_live(*a[:2]), "_preview": lambda a: cmd_preview(*a[:2]),
-              "_wallpaper": lambda a: job_wallpaper(), "_vivaldi-wait": lambda a: job_vivaldi_wait(),
+              "_wallpaper": lambda a: job_wallpaper(), "_wallpaper-mode": lambda a: follow_appearance(), "_vivaldi-wait": lambda a: job_vivaldi_wait(),
               "_menu": lambda a: cmd_menu_json(load_state())}
     if argv and argv[0] in hidden:
         return hidden[argv[0]](argv[1:])
@@ -2999,12 +3178,15 @@ def main(argv):
         cmd_menubar(args)
     elif cmd == "init" and args in ([], ["zsh"]):
         print(shell_init(), end="")
+    elif cmd == "mode" and args in ([], ["toggle"], ["dark"], ["light"]):
+        cmd_mode(args[0] if args else "toggle")
     elif cmd == "wallpaper" and args in (["on"], ["off"]):
         state["wallpaper"] = args[0] == "on"
         apply(state)
     else:
         sys.exit("usage: theme [list | pick | set <dark> [<light>] | dark <name> | light <name> | apply [--now] |\n"
-                 "              wallpaper on|off|preview | menubar [install|uninstall] | init zsh | --help]")
+                 "              mode [dark|light] | wallpaper on|off|preview | menubar [install|uninstall] |\n"
+                 "              init zsh | --help]")
 
 
 if __name__ == "__main__":
