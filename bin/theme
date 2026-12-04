@@ -14,7 +14,26 @@ this one file to another Mac brings every theme along.
   theme light <name>          change the light half only
   theme apply                 regenerate everything from the saved choice
                               (run this once after copying the script to a new Mac)
+  theme pick                  choose interactively: search, preview pane with sample code, and
+                              herdr-app + nvim switch live as you move (enter: apply, esc: undo).
+                              Without fzf: a plain numbered list.
   theme wallpaper on|off      matching gradient wallpaper (default on)
+  theme wallpaper preview     all frames of the current wallpaper on one sheet, in Preview
+  theme menubar [install]     menu-bar switcher (install: also start it at login;
+                              `theme menubar uninstall` removes it). Needs swiftc.
+  theme init zsh              print the zsh hook: tab completion, and a `y` (yazi) that
+                              restarts in the same folder when the theme changes. ~/.zshrc:
+                                source ~/.local/share/theme-switcher/init.zsh
+  --now                       with set/apply: restart Vivaldi and render the wallpaper right
+                              away instead of in the background / on Vivaldi's next quit
+
+Switching is quick: Vivaldi gets the new theme when you next quit it (no forced restart),
+the wallpaper renders in the background, lazygit reloads when you return to it, yazi windows
+started with `y` restart in place, herdr-app and nvim switch at once.
+
+Works on a locked-down Mac too: everything lives in your home folder, no admin rights. Optional
+parts need tools that may be missing there and are skipped with a note: fzf (picker search and
+preview), swiftc / Xcode Command Line Tools (wallpaper, menu bar), a login item (menu bar).
 
 Short names work: `mocha`, `dawn`, `night-owl`, `catppuccin`, ...
 
@@ -27,9 +46,9 @@ What gets written (backups of files we did not write go next to them as *.bak-th
   yazi       ~/.config/yazi/flavors/ts-<name>.yazi + [flavor] in theme.toml
   pi         ~/.pi/agent/themes/<name>.json + "theme" in ~/.pi/agent/settings.json
   vivaldi    two browser themes ("<name> (theme)") in every Vivaldi profile's Preferences, set as
-             its OS-dark/OS-light themes. Vivaldi rewrites that file when it quits, so a running
-             Vivaldi is quit cleanly and reopened (it restores your last session); if it is set
-             to start without the last session, it is left alone and you are told to quit it.
+             its OS-dark/OS-light themes. Vivaldi rewrites that file when it quits, so while it
+             runs a small background job waits for you to quit it and writes them then
+             (--now: quit it cleanly and reopen it, restoring your last session).
   wallpaper  ~/.local/share/theme-switcher/wallpapers/ts-*.heic: one solar dynamic HEIC
              (dark theme at night, light theme by day, warm frames at sunrise and sunset, film
              grain, a vignette); macOS picks the frame from the sun's position at your location,
@@ -62,7 +81,9 @@ DEFAULT_STATE = {"dark": "tokyonight-night", "light": "catppuccin-latte"}
 # purple, accent; optional: cursor, author (lazygit author colour), row (current-row
 # highlight in lazygit and yazi; defaults to sel, nudged towards fg until it stands out
 # from bg, see row_color), wall (the two palette colours the
-# wallpaper gradient is tinted with, as "tint,glow"; defaults to blue,accent).
+# wallpaper gradient is tinted with, as "tint,glow"; defaults to blue,accent), focus (the
+# focused pane / shown tab outline in herdr-app, where the theme's own ports use another
+# colour than its accent; defaults to accent).
 # ansi = the 16 terminal colours (derived from the palette when omitted).
 
 NVIM_PLUGINS = {
@@ -78,6 +99,12 @@ NVIM_PLUGINS = {
     "night-owl": ("oxfist/night-owl.nvim", "night-owl.nvim"),
     "monokai-pro": ("loctvl842/monokai-pro.nvim", "monokai-pro.nvim"),
     "kanagawa": ("rebelot/kanagawa.nvim", "kanagawa.nvim"),
+    "flexoki": ("kepano/flexoki-neovim", "flexoki-neovim"),
+    "nightfox": ("EdenEast/nightfox.nvim", "nightfox.nvim"),
+    "dracula": ("dracula/vim", "dracula-vim"),
+    "gruvbox-material": ("sainnhe/gruvbox-material", "gruvbox-material"),
+    "modus": ("miikanissi/modus-themes.nvim", "modus-themes.nvim"),
+    "oxocarbon": ("nyoom-engineering/oxocarbon.nvim", "oxocarbon.nvim"),
 }
 BASE16_PLUGIN = ("nvim-mini/mini.base16", "mini.base16")  # fallback for themes without a plugin
 
@@ -157,27 +184,27 @@ theme("tokyonight-day", "tokyonight", "light", ("tokyonight", "tokyonight-day"),
 # --- Catppuccin (catppuccin/nvim; generic lazygit/delta mapping == official ports) ---
 family("catppuccin", "catppuccin-mocha", "catppuccin-latte")
 theme("catppuccin-mocha", "catppuccin", "dark", ("catppuccin", "catppuccin-mocha"), ["Catppuccin Mocha"],
-      "bg=#1e1e2e bg_dark=#181825 bg_hl=#313244 sel=#45475a surface=#585b70 comment=#6c7086 muted=#a6adc8 "
+      "bg=#1e1e2e bg_dark=#181825 bg_hl=#313244 sel=#45475a surface=#585b70 comment=#9399b2 muted=#a6adc8 "
       "fg=#cdd6f4 red=#f38ba8 orange=#fab387 yellow=#f9e2af green=#a6e3a1 cyan=#94e2d5 blue=#89b4fa "
-      "purple=#cba6f7 accent=#89b4fa cursor=#f5e0dc author=#b4befe",
+      "purple=#cba6f7 accent=#89b4fa cursor=#f5e0dc author=#b4befe focus=#b4befe",
       "#45475a #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #a6adc8 "
       "#585b70 #f37799 #89d88b #ebd391 #74a8fc #f2aede #6bd7ca #bac2de")
 theme("catppuccin-macchiato", "catppuccin", "dark", ("catppuccin", "catppuccin-macchiato"), ["Catppuccin Macchiato"],
-      "bg=#24273a bg_dark=#1e2030 bg_hl=#363a4f sel=#494d64 surface=#5b6078 comment=#6e738d muted=#a5adcb "
+      "bg=#24273a bg_dark=#1e2030 bg_hl=#363a4f sel=#494d64 surface=#5b6078 comment=#939ab7 muted=#a5adcb "
       "fg=#cad3f5 red=#ed8796 orange=#f5a97f yellow=#eed49f green=#a6da95 cyan=#8bd5ca blue=#8aadf4 "
-      "purple=#c6a0f6 accent=#8aadf4 cursor=#f4dbd6 author=#b7bdf8",
+      "purple=#c6a0f6 accent=#8aadf4 cursor=#f4dbd6 author=#b7bdf8 focus=#b7bdf8",
       "#494d64 #ed8796 #a6da95 #eed49f #8aadf4 #f5bde6 #8bd5ca #a5adcb "
       "#5b6078 #ed8796 #a6da95 #eed49f #8aadf4 #f5bde6 #8bd5ca #b8c0e0")
 theme("catppuccin-frappe", "catppuccin", "dark", ("catppuccin", "catppuccin-frappe"), ["Catppuccin Frappe"],
-      "bg=#303446 bg_dark=#292c3c bg_hl=#414559 sel=#51576d surface=#626880 comment=#737994 muted=#a5adce "
+      "bg=#303446 bg_dark=#292c3c bg_hl=#414559 sel=#51576d surface=#626880 comment=#949cbb muted=#a5adce "
       "fg=#c6d0f5 red=#e78284 orange=#ef9f76 yellow=#e5c890 green=#a6d189 cyan=#81c8be blue=#8caaee "
-      "purple=#ca9ee6 accent=#8caaee cursor=#f2d5cf author=#babbf1",
+      "purple=#ca9ee6 accent=#8caaee cursor=#f2d5cf author=#babbf1 focus=#babbf1",
       "#51576d #e78284 #a6d189 #e5c890 #8caaee #f4b8e4 #81c8be #a5adce "
       "#626880 #e78284 #a6d189 #e5c890 #8caaee #f4b8e4 #81c8be #b5bfe2")
 theme("catppuccin-latte", "catppuccin", "light", ("catppuccin", "catppuccin-latte"), ["Catppuccin Latte"],
-      "bg=#eff1f5 bg_dark=#e6e9ef bg_hl=#ccd0da sel=#bcc0cc surface=#acb0be comment=#9ca0b0 muted=#6c6f85 "
+      "bg=#eff1f5 bg_dark=#e6e9ef bg_hl=#ccd0da sel=#bcc0cc surface=#acb0be comment=#7c7f93 muted=#6c6f85 "
       "fg=#4c4f69 red=#d20f39 orange=#fe640b yellow=#df8e1d green=#40a02b cyan=#179299 blue=#1e66f5 "
-      "purple=#8839ef accent=#1e66f5 cursor=#dc8a78 author=#7287fd",
+      "purple=#8839ef accent=#1e66f5 cursor=#dc8a78 author=#7287fd focus=#7287fd",
       "#5c5f77 #d20f39 #40a02b #df8e1d #1e66f5 #ea76cb #179299 #acb0be "
       "#6c6f85 #de293e #49af3d #eea02d #456eff #fe85d8 #2d9fa8 #bcc0cc")
 
@@ -199,23 +226,23 @@ theme("gruvbox-light", "gruvbox", "light", ("gruvbox", "gruvbox"), ["gruvbox-lig
 # --- Rosé Pine (rose-pine/neovim) ---
 family("rose-pine", "rose-pine", "rose-pine-dawn")
 theme("rose-pine", "rose-pine", "dark", ("rose-pine", "rose-pine-main"), [],
-      "bg=#191724 bg_dark=#16141f bg_hl=#26233a sel=#403d52 surface=#524f67 comment=#6e6a86 muted=#908caa "
+      "bg=#191724 bg_dark=#16141f bg_hl=#26233a sel=#403d52 surface=#524f67 comment=#908caa muted=#908caa "
       "fg=#e0def4 red=#eb6f92 orange=#ebbcba yellow=#f6c177 green=#31748f cyan=#9ccfd8 blue=#9ccfd8 "
       "purple=#c4a7e7 accent=#ebbcba author=#c4a7e7",
       "#26233a #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4 "
       "#6e6a86 #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4")
 theme("rose-pine-moon", "rose-pine", "dark", ("rose-pine", "rose-pine-moon"), [],
-      "bg=#232136 bg_dark=#1f1d30 bg_hl=#393552 sel=#44415a surface=#56526e comment=#6e6a86 muted=#908caa "
+      "bg=#232136 bg_dark=#1f1d30 bg_hl=#393552 sel=#44415a surface=#56526e comment=#908caa muted=#908caa "
       "fg=#e0def4 red=#eb6f92 orange=#ea9a97 yellow=#f6c177 green=#3e8fb0 cyan=#9ccfd8 blue=#9ccfd8 "
       "purple=#c4a7e7 accent=#ea9a97 author=#c4a7e7",
       "#393552 #eb6f92 #3e8fb0 #f6c177 #9ccfd8 #c4a7e7 #ea9a97 #e0def4 "
       "#6e6a86 #eb6f92 #3e8fb0 #f6c177 #9ccfd8 #c4a7e7 #ea9a97 #e0def4")
 theme("rose-pine-dawn", "rose-pine", "light", ("rose-pine", "rose-pine-dawn"), [],
-      "bg=#faf4ed bg_dark=#f4ede8 bg_hl=#f2e9e1 sel=#dfdad9 surface=#cecacd comment=#9893a5 muted=#797593 "
-      "fg=#575279 red=#b4637a orange=#d7827e yellow=#ea9d34 green=#286983 cyan=#56949f blue=#56949f "
+      "bg=#faf4ed bg_dark=#f4ede8 bg_hl=#f2e9e1 sel=#dfdad9 surface=#cecacd comment=#797593 muted=#797593 "
+      "fg=#464261 red=#b4637a orange=#d7827e yellow=#ea9d34 green=#286983 cyan=#56949f blue=#56949f "
       "purple=#907aa9 accent=#d7827e author=#907aa9",
-      "#f2e9e1 #b4637a #286983 #ea9d34 #56949f #907aa9 #d7827e #575279 "
-      "#9893a5 #b4637a #286983 #ea9d34 #56949f #907aa9 #d7827e #575279")
+      "#f2e9e1 #b4637a #286983 #ea9d34 #56949f #907aa9 #d7827e #464261 "
+      "#9893a5 #b4637a #286983 #ea9d34 #56949f #907aa9 #d7827e #464261")
 
 # --- Everforest, medium (sainnhe/everforest) ---
 family("everforest", "everforest-dark", "everforest-light")
@@ -239,20 +266,26 @@ theme("ayu-dark", "ayu", "dark", ("ayu", "ayu-dark"), [],
       "fg=#bfbdb6 red=#f07178 orange=#ff8f40 yellow=#ffb454 green=#aad94c cyan=#95e6cb blue=#59c2ff "
       # row: ayu's line highlight (#131721) is nearly invisible on #0b0e14 as the selected
       # row in lazygit/yazi, so use ayu's selection colour there.
-      "purple=#d2a6ff accent=#e6b450 author=#39bae6 row=#1b3a5b")
+      "purple=#d2a6ff accent=#e6b450 author=#39bae6 row=#1b3a5b",
+      "#0b0e14 #f07178 #aad94c #e6b450 #39bae6 #d2a6ff #95e6cb #bfbdb6 "
+      "#565b66 #d95757 #aad94c #e6b450 #39bae6 #d2a6ff #95e6cb #636a72")
 theme("ayu-mirage", "ayu", "dark", ("ayu", "ayu-mirage"), [],
       "bg=#1f2430 bg_dark=#1c212b bg_hl=#2a303c sel=#274364 surface=#444a55 comment=#6c7a8b muted=#9a9a95 "
       "fg=#cccac2 red=#f28779 orange=#ffad66 yellow=#ffd173 green=#d5ff80 cyan=#95e6cb blue=#73d0ff "
-      "purple=#dfbfff accent=#ffcc66 author=#5ccfe6")
+      "purple=#dfbfff accent=#ffcc66 author=#5ccfe6",
+      "#1f2430 #f28779 #d5ff80 #ffcc66 #5ccfe6 #dfbfff #95e6cb #cccac2 "
+      "#707a8c #ff6666 #d5ff80 #ffcc66 #5ccfe6 #dfbfff #95e6cb #6c7a8b")
 theme("ayu-light", "ayu", "light", ("ayu", "ayu-light"), [],
       "bg=#f8f9fa bg_dark=#f0f1f2 bg_hl=#e7eaed sel=#d3e1f5 surface=#cccfd3 comment=#abadb1 muted=#8a9199 "
       "fg=#5c6166 red=#f07171 orange=#fa8d3e yellow=#f2ae49 green=#86b300 cyan=#4cbf99 blue=#399ee6 "
-      "purple=#a37acc accent=#ffaa33 author=#55b4d4")
+      "purple=#a37acc accent=#ffaa33 author=#55b4d4",
+      "#f8f9fa #f07171 #86b300 #ffaa33 #55b4d4 #a37acc #4cbf99 #5c6166 "
+      "#8a9199 #e65050 #86b300 #ffaa33 #55b4d4 #a37acc #4cbf99 #abadb1")
 
 # --- GitHub default (projekt0n/github-nvim-theme) ---
 family("github", "github-dark", "github-light")
 theme("github-dark", "github", "dark", ("github", "github_dark_default"), [],
-      "bg=#0d1117 bg_dark=#010409 bg_hl=#161b22 sel=#1f3b5c surface=#30363d comment=#6e7681 muted=#8b949e "
+      "bg=#0d1117 bg_dark=#010409 bg_hl=#161b22 sel=#1f3b5c surface=#30363d comment=#8b949e muted=#8b949e "
       "fg=#e6edf3 red=#ff7b72 orange=#ffa657 yellow=#d29922 green=#3fb950 cyan=#39c5cf blue=#58a6ff "
       "purple=#bc8cff accent=#58a6ff author=#d2a8ff",
       "#484f58 #ff7b72 #3fb950 #d29922 #58a6ff #bc8cff #39c5cf #b1bac4 "
@@ -286,13 +319,17 @@ theme("solarized-dark", "solarized", "dark", ("solarized", "solarized"), ["Solar
       "fg=#839496 red=#dc322f orange=#cb4b16 yellow=#b58900 green=#859900 cyan=#2aa198 blue=#268bd2 "
       "purple=#6c71c4 accent=#268bd2 author=#d33682",
       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
-      "#586e75 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
+      "#586e75 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3",
+      "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
+      "#002b36 #cb4b16 #586e75 #657b83 #839496 #6c71c4 #93a1a1 #fdf6e3")
 theme("solarized-light", "solarized", "light", ("solarized", "solarized"), ["Solarized (light)"],
       "bg=#fdf6e3 bg_dark=#eee8d5 bg_hl=#e6dfcb sel=#d9d2c2 surface=#93a1a1 comment=#93a1a1 muted=#839496 "
       "fg=#657b83 red=#dc322f orange=#cb4b16 yellow=#b58900 green=#859900 cyan=#2aa198 blue=#268bd2 "
       "purple=#6c71c4 accent=#268bd2 author=#d33682",
       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
-      "#657b83 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
+      "#657b83 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3",
+      "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
+      "#002b36 #cb4b16 #586e75 #657b83 #839496 #6c71c4 #93a1a1 #fdf6e3")
 
 # --- Night Owl / Light Owl (oxfist/night-owl.nvim; Light Owl has no plugin -> mini.base16) ---
 family("night-owl", "night-owl", "light-owl")
@@ -300,35 +337,36 @@ theme("night-owl", "night-owl", "dark", ("night-owl", "night-owl"), [],
       "bg=#011627 bg_dark=#010e1a bg_hl=#0b2942 sel=#1d3b53 surface=#234d70 comment=#637777 muted=#7e97ac "
       "fg=#d6deeb red=#ef5350 orange=#f78c6c yellow=#ecc48d green=#addb67 cyan=#7fdbca blue=#82aaff "
       "purple=#c792ea accent=#82aaff author=#c792ea",
-      "#1d3b53 #ef5350 #22da6e #addb67 #82aaff #c792ea #21c7a8 #ffffff "
+      "#011627 #ef5350 #22da6e #c5e478 #82aaff #c792ea #21c7a8 #ffffff "
       "#575656 #ef5350 #22da6e #ffeb95 #82aaff #c792ea #7fdbca #ffffff")
 theme("light-owl", "night-owl", "light", None, [],
-      "bg=#fbfbfb bg_dark=#f0f0f0 bg_hl=#e8ebed sel=#e0e7ea surface=#c9cdd2 comment=#989fb1 muted=#697098 "
+      "bg=#fbfbfb bg_dark=#f0f0f0 bg_hl=#f0f0f0 sel=#e0e0e0 surface=#c9cdd2 comment=#989fb1 muted=#697098 "
       "fg=#403f53 red=#de3d3b orange=#c96765 yellow=#daaa01 green=#08916a cyan=#0c969b blue=#4876d6 "
       "purple=#994cc3 accent=#4876d6 author=#994cc3",
-      "#403f53 #de3d3b #08916a #e0af02 #288ed7 #d6438a #2aa298 #f0f0f0 "
-      "#403f53 #de3d3b #08916a #daaa01 #288ed7 #d6438a #2aa298 #f0f0f0")
+      "#403f53 #de3d3b #08916a #e0af02 #288ed7 #d6438a #2aa298 #93a1a1 "
+      "#403f53 #de3d3b #08916a #daaa01 #288ed7 #d6438a #2aa298 #93a1a1")
 
-# --- Monokai (loctvl842/monokai-pro.nvim: classic / pro / light filters) ---
+# --- Monokai (loctvl842/monokai-pro.nvim: classic / pro / light filters; line highlight, selection and
+# terminal colours as the plugin computes them; Monokai has no blue, so terminal blue is its orange) ---
 family("monokai", "monokai", "monokai-pro-light")
 theme("monokai", "monokai", "dark", ("monokai-pro", "monokai-pro-classic"), ["Monokai Extended"],
-      "bg=#272822 bg_dark=#1d1e19 bg_hl=#3b3c35 sel=#49483e surface=#57584f comment=#6e7066 muted=#919288 "
+      "bg=#272822 bg_dark=#1d1e19 bg_hl=#32332c sel=#3e3f38 surface=#57584f comment=#6e7066 muted=#919288 "
       "fg=#fdfff1 red=#f92672 orange=#fd971f yellow=#e6db74 green=#a6e22e cyan=#66d9ef blue=#66d9ef "
-      "purple=#ae81ff accent=#a6e22e author=#ae81ff",
-      "#3b3c35 #f92672 #a6e22e #f4bf75 #66d9ef #ae81ff #a1efe4 #f8f8f2 "
-      "#75715e #f92672 #a6e22e #f4bf75 #66d9ef #ae81ff #a1efe4 #f9f8f5")
+      "purple=#ae81ff accent=#a6e22e author=#ae81ff focus=#e6db74",
+      "#1d1e19 #f92672 #a6e22e #e6db74 #fd971f #ae81ff #66d9ef #fdfff1 "
+      "#6e7066 #f92672 #a6e22e #e6db74 #fd971f #ae81ff #66d9ef #fdfff1")
 theme("monokai-pro", "monokai", "dark", ("monokai-pro", "monokai-pro"), [],
-      "bg=#2d2a2e bg_dark=#221f22 bg_hl=#403e41 sel=#5b595c surface=#5b595c comment=#727072 muted=#939293 "
+      "bg=#2d2a2e bg_dark=#221f22 bg_hl=#373538 sel=#434144 surface=#5b595c comment=#727072 muted=#939293 "
       "fg=#fcfcfa red=#ff6188 orange=#fc9867 yellow=#ffd866 green=#a9dc76 cyan=#78dce8 blue=#78dce8 "
       "purple=#ab9df2 accent=#ffd866 author=#ab9df2",
-      "#403e41 #ff6188 #a9dc76 #ffd866 #78dce8 #ab9df2 #78dce8 #fcfcfa "
-      "#727072 #ff6188 #a9dc76 #ffd866 #78dce8 #ab9df2 #78dce8 #fcfcfa")
+      "#221f22 #ff6188 #a9dc76 #ffd866 #fc9867 #ab9df2 #78dce8 #fcfcfa "
+      "#727072 #ff6188 #a9dc76 #ffd866 #fc9867 #ab9df2 #78dce8 #fcfcfa")
 theme("monokai-pro-light", "monokai", "light", ("monokai-pro", "monokai-pro-light"), [],
-      "bg=#faf4f2 bg_dark=#ede7e5 bg_hl=#e6e0de sel=#d3cdcc surface=#bfb9ba comment=#a59fa0 muted=#706b6e "
+      "bg=#faf4f2 bg_dark=#ede7e5 bg_hl=#f0eae8 sel=#e5dfde surface=#bfb9ba comment=#a59fa0 muted=#706b6e "
       "fg=#29242a red=#e14775 orange=#e16032 yellow=#cc7a0a green=#269d69 cyan=#1c8ca8 blue=#1c8ca8 "
       "purple=#7058be accent=#cc7a0a author=#7058be",
-      "#29242a #e14775 #269d69 #cc7a0a #1c8ca8 #7058be #1c8ca8 #d3cdcc "
-      "#706b6e #e14775 #269d69 #cc7a0a #1c8ca8 #7058be #1c8ca8 #ede7e5")
+      "#29242a #e14775 #269d69 #cc7a0a #e16032 #7058be #1c8ca8 #d3cdcc "
+      "#706b6e #e14775 #269d69 #cc7a0a #e16032 #7058be #1c8ca8 #ede7e5")
 
 # --- Kanagawa (rebelot/kanagawa.nvim) ---
 family("kanagawa", "kanagawa-wave", "kanagawa-lotus")
@@ -350,6 +388,124 @@ theme("kanagawa-lotus", "kanagawa", "light", ("kanagawa", "kanagawa-lotus"), [],
       "purple=#624c83 accent=#4d699b author=#b35b79",
       "#1f1f28 #c84053 #6f894e #77713f #4d699b #b35b79 #597b75 #545464 "
       "#8a8980 #d7474b #6e915f #836f4a #6693bf #624c83 #5e857a #43436c")
+
+# --- Flexoki (kepano/flexoki-neovim; selection and terminal colours from kepano/flexoki's own
+# kitty/alacritty themes: selection = ui-3 (dark) / base-200 (light), ANSI normal 600 / bright 400) ---
+family("flexoki", "flexoki-dark", "flexoki-light")
+theme("flexoki-dark", "flexoki", "dark", ("flexoki", "flexoki-dark"), [],
+      "bg=#100f0f bg_dark=#1c1b1a bg_hl=#282726 sel=#403e3c surface=#403e3c comment=#575653 muted=#878580 "
+      "fg=#cecdc3 red=#d14d41 orange=#da702c yellow=#d0a215 green=#879a39 cyan=#3aa99f blue=#4385be "
+      "purple=#8b7ec8 accent=#4385be author=#ce5d97 wall=cyan,orange",
+      "#100f0f #af3029 #66800b #ad8301 #205ea6 #a02f6f #24837b #878580 "
+      "#6f6e69 #d14d41 #879a39 #d0a215 #4385be #ce5d97 #3aa99f #cecdc3")
+theme("flexoki-light", "flexoki", "light", ("flexoki", "flexoki-light"), [],
+      "bg=#fffcf0 bg_dark=#f2f0e5 bg_hl=#e6e4d9 sel=#cecdc3 surface=#cecdc3 comment=#b7b5ac muted=#6f6e69 "
+      "fg=#100f0f red=#af3029 orange=#bc5215 yellow=#ad8301 green=#66800b cyan=#24837b blue=#205ea6 "
+      "purple=#5e409d accent=#205ea6 author=#a02f6f wall=orange,orange",
+      "#100f0f #d14d41 #879a39 #d0a215 #4385be #ce5d97 #3aa99f #fffcf0 "
+      "#6f6e69 #af3029 #66800b #ad8301 #205ea6 #a02f6f #24837b #f2f0e5")
+
+# --- Nightfox (EdenEast/nightfox.nvim; palettes from lua/nightfox/palette/*.lua) ---
+family("nightfox", "nightfox", "dayfox")
+theme("nightfox", "nightfox", "dark", ("nightfox", "nightfox"), [],
+      "bg=#192330 bg_dark=#131a24 bg_hl=#29394f sel=#2b3b51 surface=#39506d comment=#738091 muted=#aeafb0 "
+      "fg=#cdcecf red=#c94f6d orange=#f4a261 yellow=#dbc074 green=#81b29a cyan=#63cdcf blue=#719cd6 "
+      "purple=#9d79d6 accent=#719cd6 author=#d67ad2",
+      "#393b44 #c94f6d #81b29a #dbc074 #719cd6 #9d79d6 #63cdcf #dfdfe0 "
+      "#575860 #d16983 #8ebaa4 #e0c989 #86abdc #baa1e2 #7ad5d6 #e4e4e5")
+theme("carbonfox", "nightfox", "dark", ("nightfox", "carbonfox"), [],
+      "bg=#161616 bg_dark=#0c0c0c bg_hl=#353535 sel=#2a2a2a surface=#535353 comment=#6e6f70 muted=#b6b8bb "
+      "fg=#f2f4f8 red=#ee5396 orange=#3ddbd9 yellow=#08bdba green=#25be6a cyan=#33b1ff blue=#78a9ff "
+      "purple=#be95ff accent=#78a9ff author=#ff7eb6 wall=blue,blue",
+      "#282828 #ee5396 #25be6a #08bdba #78a9ff #be95ff #33b1ff #dfdfe0 "
+      "#484848 #f16da6 #46c880 #2dc7c4 #8cb6ff #c8a5ff #52bdff #e4e4e5")
+theme("nordfox", "nightfox", "dark", ("nightfox", "nordfox"), [],
+      "bg=#2e3440 bg_dark=#232831 bg_hl=#444c5e sel=#3e4a5b surface=#5a657d comment=#60728a muted=#abb1bb "
+      "fg=#cdcecf red=#bf616a orange=#c9826b yellow=#ebcb8b green=#a3be8c cyan=#88c0d0 blue=#81a1c1 "
+      "purple=#b48ead accent=#81a1c1 author=#bf88bc wall=cyan,blue",
+      "#3b4252 #bf616a #a3be8c #ebcb8b #81a1c1 #b48ead #88c0d0 #e5e9f0 "
+      "#465780 #d06f79 #b1d196 #f0d399 #8cafd2 #c895bf #93ccdc #e7ecf4")
+theme("terafox", "nightfox", "dark", ("nightfox", "terafox"), [],
+      "bg=#152528 bg_dark=#0f1c1e bg_hl=#254147 sel=#293e40 surface=#2d4f56 comment=#6d7f8b muted=#cbd9d8 "
+      "fg=#e6eaea red=#e85c51 orange=#ff8349 yellow=#fda47f green=#7aa4a1 cyan=#a1cdd8 blue=#5a93aa "
+      "purple=#ad5c7c accent=#5a93aa author=#cb7985 wall=cyan,yellow",
+      "#2f3239 #e85c51 #7aa4a1 #fda47f #5a93aa #ad5c7c #a1cdd8 #ebebeb "
+      "#4e5157 #eb746b #8eb2af #fdb292 #73a3b7 #b97490 #afd4de #eeeeee")
+theme("duskfox", "nightfox", "dark", ("nightfox", "duskfox"), [],
+      "bg=#232136 bg_dark=#191726 bg_hl=#373354 sel=#433c59 surface=#4b4673 comment=#817c9c muted=#cdcbe0 "
+      "fg=#e0def4 red=#eb6f92 orange=#ea9a97 yellow=#f6c177 green=#a3be8c cyan=#9ccfd8 blue=#569fba "
+      "purple=#c4a7e7 accent=#569fba author=#eb98c3 wall=cyan,yellow",
+      "#393552 #eb6f92 #a3be8c #f6c177 #569fba #c4a7e7 #9ccfd8 #e0def4 "
+      "#47407d #f083a2 #b1d196 #f9cb8c #65b1cd #ccb1ed #a6dae3 #e2e0f7")
+theme("dayfox", "nightfox", "light", ("nightfox", "dayfox"), [],
+      "bg=#f6f2ee bg_dark=#e4dcd4 bg_hl=#d3c7bb sel=#e7d2be surface=#aab0ad comment=#837a72 muted=#643f61 "
+      "fg=#3d2b5a red=#a5222f orange=#955f61 yellow=#ac5402 green=#396847 cyan=#287980 blue=#2848a9 "
+      "purple=#6e33ce accent=#2848a9 author=#a440b5 wall=cyan,cyan",
+      "#352c24 #a5222f #396847 #ac5402 #2848a9 #6e33ce #287980 #f2e9e1 "
+      "#534c45 #b3434e #577f63 #b86e28 #4863b6 #8452d5 #488d93 #f4ece6")
+theme("dawnfox", "nightfox", "light", ("nightfox", "dawnfox"), [],
+      "bg=#faf4ed bg_dark=#ebe5df bg_hl=#ebdfe4 sel=#d0d8d8 surface=#bdbfc9 comment=#9893a5 muted=#625c87 "
+      "fg=#575279 red=#b4637a orange=#d7827e yellow=#ea9d34 green=#618774 cyan=#56949f blue=#286983 "
+      "purple=#907aa9 accent=#286983 author=#d685af wall=cyan,cyan",
+      "#575279 #b4637a #618774 #ea9d34 #286983 #907aa9 #56949f #e5e9f0 "
+      "#5f5695 #c26d85 #629f81 #eea846 #2d81a3 #9a80b9 #5ca7b4 #e6ebf3")
+
+# --- Dracula / Alucard (dracula/vim ships both; palettes from the official spec) ---
+family("dracula", "dracula", "alucard")
+theme("dracula", "dracula", "dark", ("dracula", "dracula"), ["Dracula"],
+      "bg=#282a36 bg_dark=#21222c bg_hl=#424450 sel=#44475a surface=#6272a4 comment=#6272a4 muted=#bfbfbf "
+      "fg=#f8f8f2 red=#ff5555 orange=#ffb86c yellow=#f1fa8c green=#50fa7b cyan=#8be9fd blue=#bd93f9 "
+      "purple=#ff79c6 accent=#bd93f9 author=#ff79c6 wall=blue,cyan",
+      "#21222c #ff5555 #50fa7b #f1fa8c #bd93f9 #ff79c6 #8be9fd #f8f8f2 "
+      "#6272a4 #ff6e6e #69ff94 #ffffa5 #d6acff #ff92df #a4ffff #ffffff")
+theme("alucard", "dracula", "light", ("dracula", "alucard"), [],
+      "bg=#fffbeb bg_dark=#ece9df bg_hl=#dcdeef sel=#cfcfde surface=#bcbab3 comment=#6c664b muted=#6c664b "
+      "fg=#1f1f1f red=#cb3a2a orange=#a34d14 yellow=#846e15 green=#14710a cyan=#036a96 blue=#644ac9 "
+      "purple=#a3144d accent=#644ac9 author=#a3144d wall=blue,cyan",
+      "#fffbeb #cb3a2a #14710a #846e15 #644ac9 #a3144d #036a96 #1f1f1f "
+      "#6c664b #d74c3d #198d0c #9e841a #7862d0 #bf185a #047fb4 #2c2b31")
+
+# --- Gruvbox Material, medium / material foreground (sainnhe/gruvbox-material) ---
+family("gruvbox-material", "gruvbox-material-dark", "gruvbox-material-light")
+theme("gruvbox-material-dark", "gruvbox-material", "dark", ("gruvbox-material", "gruvbox-material"), [],
+      "bg=#282828 bg_dark=#1b1b1b bg_hl=#32302f sel=#45403d surface=#5a524c comment=#928374 muted=#a89984 "
+      "fg=#d4be98 red=#ea6962 orange=#e78a4e yellow=#d8a657 green=#a9b665 cyan=#89b482 blue=#7daea3 "
+      "purple=#d3869b accent=#d8a657 author=#7daea3 wall=cyan,yellow",
+      "#5a524c #ea6962 #a9b665 #d8a657 #7daea3 #d3869b #89b482 #d4be98 "
+      "#5a524c #ea6962 #a9b665 #d8a657 #7daea3 #d3869b #89b482 #d4be98")
+theme("gruvbox-material-light", "gruvbox-material", "light", ("gruvbox-material", "gruvbox-material"), [],
+      "bg=#fbf1c7 bg_dark=#f2e5bc bg_hl=#f4e8be sel=#e5d5ad surface=#ddccab comment=#928374 muted=#7c6f64 "
+      "fg=#654735 red=#c14a4a orange=#c35e0a yellow=#b47109 green=#6c782e cyan=#4c7a5d blue=#45707a "
+      "purple=#945e80 accent=#b47109 author=#45707a wall=cyan,yellow",
+      "#654735 #c14a4a #6c782e #b47109 #45707a #945e80 #4c7a5d #ddccab "
+      "#654735 #c14a4a #6c782e #b47109 #45707a #945e80 #4c7a5d #ddccab")
+
+# --- Modus (miikanissi/modus-themes.nvim; port of the Emacs themes, WCAG AAA contrast) ---
+family("modus", "modus-vivendi", "modus-operandi")
+theme("modus-vivendi", "modus", "dark", ("modus", "modus_vivendi"), [],
+      "bg=#000000 bg_dark=#1e1e1e bg_hl=#2f3849 sel=#5a5a5a surface=#646464 comment=#989898 muted=#989898 "
+      "fg=#ffffff red=#ff5f59 orange=#fec43f yellow=#d0bc00 green=#44bc44 cyan=#00d3d0 blue=#2fafff "
+      "purple=#b6a0ff accent=#79a8ff author=#feacd0",
+      "#000000 #ff5f59 #44bc44 #d0bc00 #2fafff #feacd0 #00d3d0 #ffffff "
+      "#1e1e1e #ff5f5f #44df44 #efef00 #338fff #ff66ff #00eff0 #989898")
+theme("modus-operandi", "modus", "light", ("modus", "modus_operandi"), [],
+      "bg=#ffffff bg_dark=#f2f2f2 bg_hl=#dae5ec sel=#bdbdbd surface=#9f9f9f comment=#595959 muted=#595959 "
+      "fg=#000000 red=#a60000 orange=#884900 yellow=#6f5500 green=#006800 cyan=#005e8b blue=#0031a9 "
+      "purple=#531ab6 accent=#3548cf author=#721045",
+      "#ffffff #a60000 #006800 #6f5500 #0031a9 #721045 #005e8b #000000 "
+      "#f2f2f2 #d00000 #008900 #808000 #0000ff #dd22dd #008899 #595959")
+
+# --- Oxocarbon (nyoom-engineering/oxocarbon.nvim; one scheme, follows 'background'). It has no
+# orange/yellow of its own: those come from IBM Carbon, the design system it is based on. ---
+family("oxocarbon", "oxocarbon-dark", "oxocarbon-light")
+theme("oxocarbon-dark", "oxocarbon", "dark", ("oxocarbon", "oxocarbon"), [],
+      "bg=#161616 bg_dark=#131313 bg_hl=#262626 sel=#393939 surface=#525252 comment=#6f6f6f muted=#adadad "
+      "fg=#d0d0d0 red=#ee5396 orange=#ff832b yellow=#f1c21b green=#42be65 cyan=#3ddbd9 blue=#78a9ff "
+      "purple=#be95ff accent=#78a9ff author=#ff7eb6 wall=blue,cyan")
+theme("oxocarbon-light", "oxocarbon", "light", ("oxocarbon", "oxocarbon"), [],
+      "bg=#ffffff bg_dark=#f0f0f0 bg_hl=#f0f0f0 sel=#d5d5d5 surface=#c6c6c6 comment=#90a4ae muted=#525252 "
+      "fg=#37474f red=#da1e28 orange=#ff6f00 yellow=#8e6a00 green=#198038 cyan=#007d79 blue=#0f62fe "
+      "purple=#673ab7 accent=#0f62fe author=#ee5396 wall=blue,cyan")
 
 # ---------------------------------------------------------------------------
 # Colour helpers
@@ -466,10 +622,10 @@ def herdr_theme(t):
             "popover": p["bg_dark"], "raised": p["bg_hl"], "hover": p["bg_hl"],
             # selected: the shown tab in the terminals bar, picker rows; same as lazygit/yazi rows
             "selected": row_color(p), "border": p["bg_hl"], "input": p["surface"],
-            "muted": p["muted"], "dim": p["comment"], "accent": p["accent"],
-            "accent_foreground": p["bg"], "solid": p["accent"], "solid_foreground": p["bg"],
+            "muted": p["muted"], "dim": p["comment"], "accent": p.get("focus", p["accent"]),
+            "accent_foreground": p["bg"], "solid": p.get("focus", p["accent"]), "solid_foreground": p["bg"],
             "working": p["yellow"], "blocked": p["red"], "done": p["green"],
-            "idle": p["comment"], "unknown": p["comment"], "glow": p["accent"],
+            "idle": p["comment"], "unknown": p["comment"], "glow": p.get("focus", p["accent"]),
         },
     }
 
@@ -489,6 +645,32 @@ def apply_herdr(dark, light):
         if data.get("theme") != pair:
             data["theme"] = pair
             write_json(path, data)
+    herdr_pick(dark, light)
+
+
+def macos_dark():
+    r = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True)
+    return "Dark" in r.stdout
+
+
+def herdr_pick(dark, light):
+    """Herdr's own theme menu saves a pick on the shown layout (in layouts/.state, which is not
+    ours to edit), and a pick beats both settings.json and the layout file: the shipped layouts
+    (Herdr, Terminals) can only be themed that way. So set both halves on the shown layout
+    through the app; the current appearance's half goes last so it is what stays on screen."""
+    exe = shutil.which("herdr-app")
+    if not exe or not os.path.exists(os.path.join(HERDR, "herdr-app.sock")):
+        return
+    order = (light, dark) if macos_dark() else (dark, light)
+    for t in order:
+        try:
+            r = subprocess.run([exe, "do", "app.theme", "--name", t["name"]],
+                               capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            return
+        if r.returncode != 0:
+            WARNINGS.append("herdr-app: could not set the theme on the shown layout")
+            return
 
 
 # ---------------------------------------------------------------------------
@@ -1106,7 +1288,8 @@ CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, 
 
 WALLGEN_SWIFT = r"""
 // wallgen <out.heic> <set:0|1> <spec.json>
-// spec: {"grain": n, "frames": [[top, mid, bottom, glow, alpha, vignette, centre x, centre y], ...],
+// spec: {"grain": n, "frames": [[top, mid, bottom, glow, alpha, vignette, centre x, centre y,
+//                                  glow x, glow y, west], ...],
 //        "solar": [[altitude, azimuth, frame index], ...]}
 import AppKit
 import ImageIO
@@ -1128,7 +1311,11 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int) -> C
                             | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
     let lin = CGGradient(colorsSpace: cs, colors: [color(c[0]), color(c[1]), color(c[2])] as CFArray,
                          locations: [0, 0.5, 1])!
-    ctx.drawLinearGradient(lin, start: CGPoint(x: 0, y: h), end: CGPoint(x: w, y: 0),
+    // optional per frame: glow centre (fractions from the top-left) and whether the tint runs from the
+    // top-right (sun in the west) instead of the top-left
+    let num = { (i: Int, d: Double) -> CGFloat in CGFloat(c.count > i ? Double(c[i]) ?? d : d) }
+    let west = c.count > 10 && c[10] == "1"
+    ctx.drawLinearGradient(lin, start: CGPoint(x: west ? w : 0, y: h), end: CGPoint(x: west ? 0 : w, y: 0),
                            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     let a = CGFloat(Double(c[4]) ?? 0.15)
     // eased falloff (smoothstep to 0 at the rim): a linear fade stops with a kink that shows as an arc
@@ -1138,7 +1325,7 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int) -> C
         gcols.append(color(c[3], a * x * x * (3 - 2 * x))); glocs.append(r)
     }
     let glow = CGGradient(colorsSpace: cs, colors: gcols as CFArray, locations: glocs)!
-    let centre = CGPoint(x: CGFloat(w) * 0.15, y: CGFloat(h) * 0.05)
+    let centre = CGPoint(x: CGFloat(w) * num(8, 0.15), y: CGFloat(h) * (1 - num(9, 0.95)))
     ctx.drawRadialGradient(glow, startCenter: centre, startRadius: 0, endCenter: centre,
                            endRadius: CGFloat(max(w, h)) * 0.8, options: [])
     // vignette, per pixel: darkening grows smoothly with distance from the centre (no ring)
@@ -1175,7 +1362,41 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int) -> C
     return outCtx.makeImage()!
 }
 
+func sheet(_ input: String, _ output: String, _ labels: [String]) {
+    guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: input) as CFURL, nil) else {
+        fputs("cannot read \(input)\n", stderr); exit(1)
+    }
+    let total = CGImageSourceGetCount(src)
+    // "<frame index>=<label>" entries, drawn in the order given (default: every frame in file order)
+    var order: [(Int, String)] = labels.compactMap { e in
+        guard let eq = e.firstIndex(of: "="), let i = Int(e[..<eq]), i < total else { return nil }
+        return (i, String(e[e.index(after: eq)...]))
+    }
+    if order.isEmpty { order = (0..<total).map { ($0, "frame \($0)") } }
+    let n = order.count
+    let tw = 480, th = 300, pad = 16, lh = 26, cols = 4, rows = (n + cols - 1) / cols
+    let W = cols * (tw + pad) + pad, H = rows * (th + lh + pad) + pad
+    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+    let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: cs,
+                        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    ctx.setFillColor(CGColor(gray: 0.13, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+    ctx.interpolationQuality = .high
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15, weight: .medium),
+                                                .foregroundColor: NSColor(white: 0.85, alpha: 1)]
+    for (k, (i, label)) in order.enumerated() {
+        guard let im = CGImageSourceCreateImageAtIndex(src, i, nil) else { continue }
+        let x = pad + (k % cols) * (tw + pad), y = H - (k / cols + 1) * (th + lh + pad)
+        ctx.draw(im, in: CGRect(x: x, y: y + lh, width: tw, height: th))
+        (label as NSString).draw(at: NSPoint(x: x + 2, y: y + 4), withAttributes: attrs)
+    }
+    try? NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!
+        .write(to: URL(fileURLWithPath: output))
+}
+
 let args = CommandLine.arguments
+// wallgen sheet <in.heic> <out.png> [index=label ...]: frames on one contact sheet
+if args.count >= 4 && args[1] == "sheet" { sheet(args[2], args[3], Array(args.dropFirst(4))); exit(0) }
 guard args.count == 4, let specData = FileManager.default.contents(atPath: args[3]),
       let spec = try? JSONSerialization.jsonObject(with: specData) as? [String: Any],
       let frames = spec["frames"] as? [[String]], let solar = spec["solar"] as? [[Double]] else {
@@ -1218,100 +1439,143 @@ if args[2] == "1" {
 """
 
 
-def wallgen():
-    """Path of the compiled Swift helper (compiled once per helper version)."""
+def compile_swift(name, source, note):
+    """Path of a Swift helper compiled from `source` (once per version of the source)."""
     import hashlib
-    tag = hashlib.sha1(WALLGEN_SWIFT.encode()).hexdigest()[:10]
-    exe = os.path.join(CACHE_DIR, "wallgen-" + tag)
+    tag = hashlib.sha1(source.encode()).hexdigest()[:10]
+    exe = os.path.join(CACHE_DIR, "%s-%s" % (name, tag))
     if os.path.exists(exe):
         return exe
     if not have("swiftc"):
         return None
     os.makedirs(CACHE_DIR, exist_ok=True)
-    src = os.path.join(CACHE_DIR, "wallgen.swift")
+    src = os.path.join(CACHE_DIR, name + ".swift")
     with open(src, "w") as f:
-        f.write(WALLGEN_SWIFT)
-    print("  compiling the wallpaper helper (once)...")
+        f.write(source)
+    print("  compiling the %s (once)..." % note)
     r = subprocess.run(["swiftc", "-O", "-o", exe, src], capture_output=True, text=True)
     if r.returncode != 0:
-        WARNINGS.append("wallpaper: swiftc failed:\n" + r.stderr[-800:])
+        WARNINGS.append("%s: swiftc failed:\n%s" % (name, r.stderr[-800:]))
         return None
     for old in os.listdir(CACHE_DIR):
-        if old.startswith("wallgen-") and old != os.path.basename(exe):
+        if old.startswith(name + "-") and old != os.path.basename(exe):
             os.remove(os.path.join(CACHE_DIR, old))
     return exe
 
 
+def wallgen():
+    """Path of the compiled wallpaper helper."""
+    return compile_swift("wallgen", WALLGEN_SWIFT, "wallpaper helper")
+
+
 # Follows the sun: the dark theme by night, the light theme by day, warm frames around sunrise
 # and sunset. macOS picks the frame from the sun's real position, so it follows the seasons.
-WALL_GRAIN = "40"  # film grain strength (noise amplitude in 0-255 levels)
-WALL_VIGNETTE = {True: "0.50", False: "0.31"}  # corner darkening: dark frames, light frames
+WALL_GRAIN = "48"  # film grain strength (noise amplitude in 0-255 levels)
+WALL_VIGNETTE = {True: "0.58", False: "0.37"}  # corner darkening: dark frames, light frames
 # HEIC stores colour coarsely: without a little per-channel noise, subtle hue shifts show as blocks
 WALL_CHROMA_GRAIN = 6
 WALL_QUALITY = 0.88
-WALL_DARK_LIGHTNESS = 0.30  # dark frames: HSL lightness of the (lightened) theme background
-WALL_DARK_SATURATION = 0.85  # ... keeping this share of its saturation
-WALL_DARKEN = 0.50  # light frames are blended this far towards the light theme's text colour + accent
+# Wallpaper brightness is set as relative luminance (what the eye sees), not HSL lightness, so every
+# theme lands at the same brightness whatever its hue (HSL made saturated blues/teals far brighter).
+WALL_DARK_LUM = 0.065      # night
+WALL_MAX_SAT = 0.32        # saturation cap, so vivid backgrounds (Solarized, Night Owl) stay muted
 
 
-def dark_base(p):
-    """Dark frames: the theme's own background colour with its hue and (most of) its saturation,
-    raised to a lighter brightness, so the wallpaper is literally a lighter version of the theme."""
+def hue_source(p, key, light=False):
+    """Hue and saturation a wallpaper surface takes: the background's own, or for neutral
+    backgrounds (pure greys, white, black) the text colour's or accent's, faintly, so they keep a
+    theme character. Very light backgrounds are highly saturated in HSL terms although they look
+    nearly white (cream paper), so light frames keep only part of it."""
     import colorsys
-    r, g, b = (v / 255.0 for v in _rgb(p["bg"]))
-    h, l, sat = colorsys.rgb_to_hls(r, g, b)
-    r, g, b = colorsys.hls_to_rgb(h, max(l, WALL_DARK_LIGHTNESS), sat * WALL_DARK_SATURATION)
-    return "#%02x%02x%02x" % tuple(int(round(v * 255)) for v in (r, g, b))
+    for k in (key, "fg", "accent"):
+        rgb = _rgb(p[k])
+        if max(rgb) - min(rgb) >= 6 or k == "accent":
+            h, _, sat = colorsys.rgb_to_hls(*(v / 255.0 for v in rgb))
+            if k != key:
+                return h, 0.06  # borrowed hue: just a hint (dark yellows read as olive)
+            return h, (min(sat * 0.25, 0.12) if light else sat)
+    return 0.0, 0.0
+
+
+def tone(h, sat, lum):
+    """HLS colour of hue h and saturation sat (capped) at the given relative luminance."""
+    import colorsys
+    sat = min(sat, WALL_MAX_SAT)
+    # dimmed yellows read as olive/khaki: pull hues between 38 and 130 degrees towards warm beige
+    hd = h * 360
+    if 38 < hd < 130:
+        hd = 38 + (hd - 38) * 0.25 if hd <= 90 else 51 + (hd - 90) * (79 / 40.0)
+        h = hd / 360
+    lo, hi = 0.0, 1.0
+    for _ in range(30):
+        l = (lo + hi) / 2
+        c = "#%02x%02x%02x" % tuple(int(round(v * 255)) for v in colorsys.hls_to_rgb(h, l, sat))
+        lo, hi = (l, hi) if _lum(c) < lum else (lo, l)
+    return c
+
+
+def retone(c, lum, sat_scale=1.0):
+    """Colour c with its own hue, at luminance lum."""
+    import colorsys
+    r, g, b = (v / 255.0 for v in _rgb(c))
+    h, _, sat = colorsys.rgb_to_hls(r, g, b)
+    return tone(h, sat * sat_scale, lum)
+
+
+def dark_base(p, lum=None):
+    """Dark frames: the theme's own background hue, raised to a fixed perceived brightness."""
+    h, sat = hue_source(p, "bg")
+    return tone(h, sat, lum or WALL_DARK_LUM)
+
+
+# The day as a gradual curve: (name, upper sun altitude of the band, luminance, vignette, light theme?,
+# light centre height, glow height). Below the first band it is night. The hue switches from the
+# dark to the light theme at sunrise, where the brightness is still low, so that step stays small.
+WALL_BANDS = (
+    ("deep twilight", -6, 0.075, 0.56, False, 0.84, 1.00),
+    ("twilight", 0, 0.100, 0.52, False, 0.78, 1.00),
+    ("golden hour", 6, 0.170, 0.46, True, 0.70, 0.92),
+    ("low sun", 15, 0.260, 0.41, True, 0.62, 0.82),
+    ("mid sun", 30, 0.360, 0.37, True, 0.50, 0.62),
+    ("high sun", 90, 0.420, 0.35, True, 0.42, 0.45),
+)
+WALL_NIGHT_BELOW = -12  # sun altitude below which it is night
+WALL_SUN_AZIMUTHS = (90, 180, 270)  # east, south, west: where the glow and the light centre sit
 
 
 def wall_frames(dark, light):
+    """Frames: [top, mid, bottom, glow, glow alpha, vignette, centre x, centre y, glow x, glow y, west].
+    Frame 0 is night; then one per (band, direction). Each frame sits on its theme's background hue
+    at the band's perceived brightness; glow, tint side and light centre follow the sun."""
     D, L = dark["p"], light["p"]
+    hues = {False: hue_source(D, "bg"), True: hue_source(L, "bg", light=True)}
+    tint_d, glow_d = D["wall"].split(",") if "wall" in D else ("blue", "accent")
+    tint_l, glow_l = L["wall"].split(",") if "wall" in L else ("blue", "accent")
 
-    def warm(t, p, horizon, glow, alpha, dark_frame):
-        base = dark_base(p) if dark_frame else p["bg"]
-        return [mix(mix(p[horizon], base, 0.30), base, 0.45), base, base, p[glow], alpha,
-                WALL_VIGNETTE[dark_frame]]
+    def frame(light_frame, lum, vignette, tint, glow, alpha):
+        p = L if light_frame else D
+        base = tone(hues[light_frame][0], hues[light_frame][1], lum)
+        corner = mix(retone(p[tint], lum * 1.25, 0.6), base, 0.45)
+        return [corner, base, base, p[glow], alpha, "%.2f" % vignette]
 
-    # light frames dim towards the light theme's text colour tinted with its accent, so themes whose
-    # text is neutral (GitHub) turn a hue of their own instead of plain grey
-    dim_to = mix(L["accent"], L["fg"], 0.30)
-
-    def darker(frame):  # light frames only
-        if frame[-1] == WALL_VIGNETTE[True]:
-            return frame  # dark frames are the dark theme's exact backgrounds
-        return [mix(dim_to, c, WALL_DARKEN) for c in frame[:3]] + frame[3:]
-
-    night = wall_colors(dark) + [WALL_VIGNETTE[True]]
-    day = wall_colors(light) + [WALL_VIGNETTE[False]]
-    kinds = {
-        "night": night,
-        # twilight: the night frame (the theme's blue) with only a faint warm glow; tinting the
-        # whole frame orange turns neutral themes (GitHub) brown
-        "dawn": night[:3] + [D["yellow"], "0.08"] + night[5:],     # sun just below the horizon, east
-        "sunrise": warm(0, L, "orange", "yellow", "0.14", False),  # sun low, east
-        "day": day,
-        "afternoon": warm(0, L, "blue", "orange", "0.10", False),  # sun in the west
-        "dusk": night[:3] + [D["orange"], "0.08"] + night[5:],     # sun just below the horizon, west
-    }
-    frames = [darker(kinds["night"]) + ["0.5", "0.5"]]
-    for band, alt in WALL_SUN_BANDS:
+    frames = [frame(False, WALL_DARK_LUM, float(WALL_VIGNETTE[True]), tint_d, glow_d, "0.12")
+              + ["0.5", "0.5", "0.15", "0.95", "0"]]
+    for name, _, lum, vig, light_frame, cy, gy in WALL_BANDS:
         for az in WALL_SUN_AZIMUTHS:
-            east = az <= 180
-            if band == "twilight":
-                kind = "dawn" if east else "dusk"
-            elif band == "low":
-                kind = "sunrise" if east else "afternoon"
+            west = az > 180
+            warm = "orange"  # sunrise and sunset glow (a theme's yellow is often dark mustard: reads olive)
+            if name in ("deep twilight", "twilight"):
+                f = frame(False, lum, vig, tint_d, warm, "0.06" if name == "deep twilight" else "0.10")
+            elif name == "golden hour":
+                f = frame(True, lum, vig, "orange", warm, "0.14")
+            elif name == "low sun":
+                f = frame(True, lum, vig, tint_l, warm, "0.12")
             else:
-                kind = "day" if az <= 200 else "afternoon"
-            # the light centre follows the sun: east (morning) left, west right; higher sun, higher centre
+                f = frame(True, lum, vig, tint_l, glow_l, "0.14")
             x = 0.5 + (az - 180) / 90.0 * 0.22
-            y = {"twilight": 0.78, "low": 0.66, "high": 0.42}[band]
-            frames.append(darker(kinds[kind]) + ["%.3f" % x, "%.3f" % y])
+            gx = min(0.92, max(0.08, 0.5 + (az - 180) / 90.0 * 0.40))
+            frames.append(f + ["%.3f" % x, "%.3f" % cy, "%.3f" % gx, "%.3f" % gy, "1" if west else "0"])
     return frames
-
-
-WALL_SUN_AZIMUTHS = (90, 135, 180, 225, 270)
-WALL_SUN_BANDS = (("twilight", -4), ("low", 5), ("high", 25))
 
 
 def wall_solar():
@@ -1319,12 +1583,13 @@ def wall_solar():
     grid over the sky makes the choice depend on the sun's height and direction, whatever the
     season. Frame 0 is night; then one frame per (height band, direction)."""
     out = []
-    for alt in (-60, -30, -18, -12, -9, -6, -3, -1, 1, 3, 6, 9, 12, 16, 20, 25, 30, 40, 50, 60, 70):
+    alts = (-60, -30, -18, -14, -11, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 12, 14, 16, 20, 25, 28, 32, 40, 50, 60, 70)
+    for alt in alts:
         for az in range(0, 360, 15):
-            if alt < -10:
+            if alt < WALL_NIGHT_BELOW:
                 i = 0
             else:
-                band = 0 if alt < 0 else (1 if alt < 12 else 2)
+                band = next(k for k, b in enumerate(WALL_BANDS) if alt < b[1])
                 near = min(range(len(WALL_SUN_AZIMUTHS)), key=lambda k: abs(WALL_SUN_AZIMUTHS[k] - az))
                 i = 1 + band * len(WALL_SUN_AZIMUTHS) + near
             out.append([alt, az, i])
@@ -1404,6 +1669,37 @@ def wallpaper_all_spaces(path):
     return None
 
 
+def wallpaper_target(dark, light):
+    """(file the wallpaper for this pair is rendered to, its spec as JSON)."""
+    import hashlib
+    spec = {"grain": int(WALL_GRAIN), "chroma_grain": WALL_CHROMA_GRAIN, "quality": WALL_QUALITY,
+            "frames": wall_frames(dark, light), "solar": wall_solar()}
+    blob = json.dumps(spec, sort_keys=True)
+    tag = hashlib.sha1(blob.encode()).hexdigest()[:6]
+    return os.path.join(WALL_DIR, "ts-%s-%s-%s.heic" % (dark["name"], light["name"], tag)), blob
+
+
+def wall_sheet_entries():
+    """Frames as "index=label", as one day goes by: the sun climbs in the east, peaks in the south
+    and sets in the west, so brightness only rises until midday and only falls after it. A south
+    frame sits next to its own height (which of them a day reaches depends on the season). Frames
+    only the far north ever shows (sun low in the south at twilight) come last."""
+    names = {90: "E", 180: "S", 270: "W"}
+    band_of = {b[0]: k for k, b in enumerate(WALL_BANDS)}
+
+    def e(band, az, note=""):
+        i = 1 + band_of[band] * len(WALL_SUN_AZIMUTHS) + WALL_SUN_AZIMUTHS.index(az)
+        return "%d=%s · %s%s" % (i, band, names[az], note)
+    out = ["0=night"]
+    out += [e(b, 90) for b in ("deep twilight", "twilight", "golden hour")]
+    out += [e("low sun", 90), e("low sun", 180, " (winter noon)")]
+    out += [e("mid sun", 90), e("mid sun", 180, " (spring/autumn noon)")]
+    out += [e("high sun", 90), e("high sun", 180, " (summer noon)"), e("high sun", 270)]
+    out += [e(b, 270) for b in ("mid sun", "low sun", "golden hour", "twilight", "deep twilight")]
+    out += [e(b, 180, " (far north only)") for b in ("golden hour", "twilight", "deep twilight")]
+    return out
+
+
 def apply_wallpaper(dark, light, state):
     if not state.get("wallpaper", True):
         return
@@ -1413,12 +1709,7 @@ def apply_wallpaper(dark, light, state):
     if not exe:
         WARNINGS.append("wallpaper: needs swiftc (xcode-select --install), skipped")
         return
-    import hashlib
-    spec = {"grain": int(WALL_GRAIN), "chroma_grain": WALL_CHROMA_GRAIN, "quality": WALL_QUALITY,
-            "frames": wall_frames(dark, light), "solar": wall_solar()}
-    blob = json.dumps(spec, sort_keys=True)
-    tag = hashlib.sha1(blob.encode()).hexdigest()[:6]
-    path = os.path.join(WALL_DIR, "ts-%s-%s-%s.heic" % (dark["name"], light["name"], tag))
+    path, blob = wallpaper_target(dark, light)
     os.makedirs(WALL_DIR, exist_ok=True)
     os.makedirs(CACHE_DIR, exist_ok=True)
     spec_file = os.path.join(CACHE_DIR, "wallpaper-spec.json")
@@ -1483,7 +1774,8 @@ def vivaldi_theme(t):
         "accentFromPage": False, "accentOnWindow": False, "accentSaturationLimit": 1,
         "preferSystemAccent": False, "colorPosition": "unified", "alpha": 1, "blur": 0, "dimBlurred": False,
         "contrast": 0, "radius": 8, "simpleScrollbar": False,
-        "transparencyTabBar": False, "transparencyTabs": False,
+        # inactive tabs get no fill of their own, so they blend into the tab bar
+        "transparencyTabBar": False, "transparencyTabs": True,
     }
 
 
@@ -1523,6 +1815,11 @@ def apply_vivaldi(dark, light):
     if not todo:
         return
     restart = vivaldi_running()
+    if restart and not NOW:
+        # don't close the browser on you: a background job writes the themes as soon as you quit it
+        spawn("_vivaldi-wait")
+        NOTES.append("Vivaldi switches the next time you quit and reopen it (`theme apply --now` restarts it now)")
+        return
     if restart:
         # Vivaldi rewrites Preferences when it quits, so it has to be closed while we write.
         # Restart it only when it reopens the last session, so no tabs are lost.
@@ -1545,6 +1842,955 @@ def apply_vivaldi(dark, light):
         write(path, new, "vivaldi (%s)" % os.path.basename(os.path.dirname(path)))
     if restart:
         subprocess.run(["open", "-a", "Vivaldi"])
+
+
+# ---------------------------------------------------------------------------
+# Background jobs, shell integration, picker, menu bar
+# ---------------------------------------------------------------------------
+NOW = False  # --now: restart Vivaldi and render the wallpaper before returning
+NOTES = []
+SHARE = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"), "theme-switcher")
+SHELL_INIT = os.path.join(SHARE, "init.zsh")
+YAZI_RUN = os.path.join(CACHE_DIR, "yazi")  # one file per running `y` (its yazi client id)
+SELF = os.path.realpath(__file__)
+
+
+def spawn(*args):
+    """Run `theme <args>` detached in the background (output goes to a log)."""
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    log = open(os.path.join(CACHE_DIR, "background.log"), "a")
+    subprocess.Popen([sys.executable, SELF] + list(args), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                     start_new_session=True, close_fds=True)
+
+
+def claim(job):
+    """Single instance per background job: True if this process may run it."""
+    pidfile = os.path.join(CACHE_DIR, job + ".pid")
+    try:
+        pid = int(read(pidfile))
+        if pid != os.getpid():
+            os.kill(pid, 0)
+            return False  # still running
+    except (OSError, ValueError):
+        pass
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    with open(pidfile, "w") as f:
+        f.write(str(os.getpid()))
+    return True
+
+
+def release(job):
+    try:
+        os.remove(os.path.join(CACHE_DIR, job + ".pid"))
+    except OSError:
+        pass
+
+
+def job_vivaldi_wait():
+    """Wait until Vivaldi has quit (it saves its Preferences on the way out), then write ours."""
+    import time
+    if not claim("vivaldi-wait"):
+        return
+    try:
+        while vivaldi_running():
+            time.sleep(1)
+        time.sleep(1)
+        st = load_state()
+        apply_vivaldi(THEMES[st["dark"]], THEMES[st["light"]])
+        print(time.strftime("%H:%M"), "vivaldi:", ", ".join(CHANGED) or "up to date", WARNINGS or "")
+    finally:
+        release("vivaldi-wait")
+
+
+def job_wallpaper():
+    """Render + set the wallpaper for the saved choice; if the choice changes meanwhile, go again."""
+    import time
+    while claim("wallpaper"):
+        st = load_state()
+        try:
+            apply_wallpaper(THEMES[st["dark"]], THEMES[st["light"]], st)
+            print(time.strftime("%H:%M"), "wallpaper", st["dark"], st["light"], WARNINGS or "")
+        finally:
+            release("wallpaper")
+        if load_state() == st:
+            return
+
+
+def start_wallpaper(dark, light, state):
+    """Wallpaper in the background (it takes a while); returns a note for the summary."""
+    if not state.get("wallpaper", True) or sys.platform != "darwin":
+        return None
+    path, _ = wallpaper_target(dark, light)
+    if os.path.exists(path):
+        return None  # this exact wallpaper is already rendered and set
+    if NOW:
+        apply_wallpaper(dark, light, state)
+        return None
+    spawn("_wallpaper")
+    return "wallpaper is being rendered in the background (about 20 s)"
+
+
+def restart_yazis():
+    """Yazi can't reload its theme, so every yazi started with `y` is quit through its remote
+    interface; the `y` shell function then starts it again in the same folder."""
+    if not os.path.isdir(YAZI_RUN) or not have("ya"):
+        return 0
+    n = 0
+    for f in os.listdir(YAZI_RUN):
+        if not f.isdigit():
+            continue
+        mark = os.path.join(YAZI_RUN, f + ".restart")
+        open(mark, "w").close()
+        r = subprocess.run(["ya", "emit-to", f, "quit"], capture_output=True, text=True, timeout=5)
+        if r.returncode == 0 and not r.stderr.strip():
+            n += 1
+        else:  # not running any more (closed terminal etc.)
+            for x in (mark, os.path.join(YAZI_RUN, f)):
+                try:
+                    os.remove(x)
+                except OSError:
+                    pass
+    return n
+
+
+def shell_init():
+    """zsh: completion for `theme`, and a `y` (yazi) that restarts in place when the theme changes."""
+    def q(t):
+        return t.replace("'", "'\\''").replace(":", "\\:")
+    fams = " ".join("'%s:%s'" % (f, q(FAMILY_INFO.get(f, ("", ""))[0])) for f, _, _ in FAMILIES)
+    dark = " ".join("'%s:%s'" % (n, q(t["family"])) for n, t in THEMES.items() if t["appearance"] == "dark")
+    light = " ".join("'%s:%s'" % (n, q(t["family"])) for n, t in THEMES.items() if t["appearance"] == "light")
+    return r'''# Generated by `theme` (rerun `theme apply` to refresh). Source it from ~/.zshrc.
+# (stderr hidden: a stale completion link elsewhere would otherwise print an error on every shell)
+(( $+functions[compdef] )) || { autoload -Uz compinit && compinit -i } 2>/dev/null
+
+_theme() {
+  local -a cmds fams darks lights
+  cmds=('list:list every theme' 'pick:choose interactively, with live preview'
+        'set:set a family, or a dark and a light theme' 'dark:change the dark half'
+        'light:change the light half' 'apply:regenerate everything (--now: restart Vivaldi too)'
+        'wallpaper:on, off or preview' 'menubar:menu-bar switcher (install / uninstall)')
+  fams=(%s)
+  darks=(%s)
+  lights=(%s)
+  if (( CURRENT == 2 )); then
+    _describe -t commands 'theme command' cmds
+    return
+  fi
+  case $words[2] in
+    set)
+      if (( CURRENT == 3 )); then
+        _describe -t families 'family (dark + light)' fams
+        _describe -t dark 'dark theme' darks
+      elif (( CURRENT == 4 )); then
+        _describe -t light 'light theme' lights
+      fi ;;
+    dark) (( CURRENT == 3 )) && _describe -t dark 'dark theme' darks ;;
+    light) (( CURRENT == 3 )) && _describe -t light 'light theme' lights ;;
+    wallpaper) (( CURRENT == 3 )) && compadd on off preview ;;
+    menubar) (( CURRENT == 3 )) && compadd install uninstall ;;
+    apply) compadd -- --now ;;
+  esac
+}
+compdef _theme theme
+
+# yazi that restarts in the same folder when `theme` switches (yazi can't reload a theme)
+unalias y 2>/dev/null
+# Every start gets a fresh client id, so a message meant for the previous run can't reach the new one.
+function y {
+  local run=$HOME/.cache/theme-switcher/yazi tmp id cwd again
+  mkdir -p $run
+  tmp=$(mktemp -t yazi-cwd) || return
+  while true; do
+    id=$(( (RANDOM << 30) | (RANDOM << 15) | RANDOM + 1 ))
+    : > $run/$id
+    if [[ -n $again ]]; then
+      cwd=$(<$tmp)
+      command yazi --client-id $id --cwd-file="$tmp" ${cwd:+"$cwd"}
+    else
+      command yazi --client-id $id --cwd-file="$tmp" "$@"
+    fi
+    rm -f $run/$id
+    [[ -e $run/$id.restart ]] || break
+    rm -f $run/$id.restart
+    again=1
+  done
+  rm -f -- $tmp
+}
+''' % (fams, dark, light)
+
+
+def write_shell_init():
+    os.makedirs(SHARE, exist_ok=True)
+    content = shell_init()
+    if not os.path.exists(SHELL_INIT) or read(SHELL_INIT) != content:
+        with open(SHELL_INIT, "w") as f:
+            f.write(content)
+
+
+def tools_of(changed):
+    """Changed files -> the apps they belong to, in a fixed order."""
+    keys = (("herdr", "herdr-app"), ("nvim", "nvim"), ("delta", "delta"), ("lazygit", "lazygit"),
+            ("yazi", "yazi"), ("/.pi/", "pi"), ("pi settings", "pi"), ("bat", "bat"), ("vivaldi", "Vivaldi"),
+            ("wallpaper", "wallpaper"))
+    out = []
+    for label in changed:
+        low = label.lower()
+        for k, name in keys:
+            if k in low:
+                if name not in out:
+                    out.append(name)
+                break
+    return out
+
+
+def apply(state):
+    dark, light = THEMES[state["dark"]], THEMES[state["light"]]
+    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+    for step in (apply_herdr, apply_pi, apply_delta, apply_lazygit, apply_yazi, apply_nvim, apply_vivaldi):
+        try:
+            step(dark, light)
+        except Exception as e:  # keep going: one broken app must not block the rest
+            WARNINGS.append("%s failed: %s" % (step.__name__[6:], e))
+    write_json(STATE_FILE, state, "state")  # running nvims reload on this
+    try:
+        write_shell_init()
+    except Exception as e:
+        WARNINGS.append("shell init: %s" % e)
+    zshrc = os.path.join(HOME, ".zshrc")
+    if os.path.exists(zshrc) and "theme-switcher/init.zsh" not in read(zshrc):
+        NOTES.append("for tab completion and yazi restarts, add to ~/.zshrc:  "
+                     "source ~/.local/share/theme-switcher/init.zsh")
+    tools = tools_of(CHANGED)
+    yazis = restart_yazis() if "yazi" in tools else 0
+    try:
+        wall = start_wallpaper(dark, light, state)
+    except Exception as e:
+        wall, _ = None, WARNINGS.append("wallpaper failed: %s" % e)
+    tools = tools_of(CHANGED)  # the wallpaper may have been added (--now)
+    tty = sys.stdout.isatty()
+    ok = (lambda t: "\033[32m%s\033[0m" % t) if tty else (lambda t: t)
+    dim = (lambda t: "\033[2m%s\033[0m" % t) if tty else (lambda t: t)
+    print("dark  %-24s %s\nlight %-24s %s\n" % (dark["name"], swatch(dark), light["name"], swatch(light)))
+    if tools:
+        print(ok("✓ ") + "  ".join(tools))
+    elif not wall:
+        print(ok("✓ ") + "already up to date")
+    if yazis:
+        print(dim("↻ %d yazi window%s restarted in the same folder" % (yazis, "" if yazis == 1 else "s")))
+    for n in ([wall] if wall else []) + NOTES:
+        print(dim("… " + n))
+    later = [x for x in ("lazygit", "pi") if x in tools]
+    if later:
+        print(dim("  " + " and ".join(
+            {"lazygit": "lazygit switches when you return to it", "pi": "pi on its next start"}[x] for x in later)))
+    for w in WARNINGS:
+        print("\nwarning: " + w)
+
+
+# --- interactive picker -------------------------------------------------------------
+PICK_ORIG = os.path.join(CACHE_DIR, "pick-original.json")
+
+
+def picked(orig, kind, name):
+    st = dict(orig)
+    if kind == "fam":
+        st.update(dark=resolve(name, "dark"), light=resolve(name, "light"))
+    elif kind == "one":
+        st[THEMES[name]["appearance"]] = name
+    return st
+
+
+def cmd_live(kind, name):
+    """While picking: switch herdr-app and running nvims only (fast); the rest waits for Enter."""
+    try:
+        orig = json.loads(read(PICK_ORIG))
+    except Exception:
+        orig = load_state()
+    st = orig if kind == "restore" else picked(orig, kind, name)
+    apply_herdr(THEMES[st["dark"]], THEMES[st["light"]])
+    write_json(STATE_FILE, st, "state")
+
+
+def fg24(c):
+    return "\033[38;2;%d;%d;%dm" % _rgb(c)
+
+
+def bg24(c):
+    return "\033[48;2;%d;%d;%dm" % _rgb(c)
+
+
+SAMPLE = [  # Ruby, as (text, palette key) pieces
+    [("# Invoice totals, rounded per line", "comment")],
+    [("class ", "purple"), ("InvoiceTotal", "yellow")],
+    [("  TAX", "orange"), (" = ", "muted"), ("0.21", "orange")],
+    [],
+    [("  def ", "purple"), ("total", "blue"), ("(lines)", "fg")],
+    [("    lines.", "fg"), ("sum", "blue"), (" { |l| l.amount * (", "fg"), ("1", "orange"), (" + TAX) }", "fg")],
+    [("  end", "purple")],
+    [("  def ", "purple"), ("paid?", "blue"), (" = ", "muted"), ("@status", "red"), (" == ", "muted"),
+     (":paid", "cyan")],
+    [("  STATUS = ", "fg"), ('"sent"', "green")],
+    [("end", "purple")],
+]
+
+
+def preview_block(t, width):
+    p = t["p"]
+    out = []
+
+    def line(pieces, bg):
+        text = "".join(x for x, _ in pieces)
+        body = "".join(fg24(p.get(k, p["fg"])) + x for x, k in pieces)
+        out.append(bg24(bg) + " " + body + " " * max(0, width - len(text) - 1) + "\033[0m")
+
+    for i, pieces in enumerate(SAMPLE):
+        line(pieces, row_color(p) if i == 4 else p["bg"])  # line 5: the selected row
+    line([("- amount = 120", "red")], mix(p["red"], p["bg"], 0.18))
+    line([("+ amount = 125", "green")], mix(p["green"], p["bg"], 0.18))
+    out.append(" " + "".join(bg24(c) + "   " for c in ansi16(t)[:8]) + "\033[0m")
+    out.append(" " + "".join(bg24(c) + "   " for c in ansi16(t)[8:]) + "\033[0m")
+    return out
+
+
+def cmd_preview(kind, name):
+    import textwrap
+    width = max(40, min(64, int(os.environ.get("FZF_PREVIEW_COLUMNS", "60")) - 2))
+    fam = name if kind == "fam" else THEMES[name]["family"]
+    looks, idea = FAMILY_INFO.get(fam, ("", ""))
+    print("\033[1m%s\033[0m" % (fam if kind == "fam" else name))
+    for l in textwrap.wrap(looks, width):
+        print(l)
+    for l in textwrap.wrap(idea, width):
+        print("\033[2m%s\033[0m" % l)
+    names = [resolve(fam, "dark"), resolve(fam, "light")] if kind == "fam" else [name]
+    for n in names:
+        t = THEMES[n]
+        note = VARIANT_INFO.get(n, "")
+        print("\n%s  \033[2m%s%s\033[0m" % (n, t["appearance"], " · " + note if note else ""))
+        for l in preview_block(t, width):
+            print(l)
+
+
+def cmd_pick(state):
+    import shlex
+    if not have("fzf"):  # e.g. a managed Mac without Homebrew: a plain numbered menu
+        return pick_plain(state)
+    tty = sys.stdout.isatty()
+    bold = lambda t: "\033[1m%s\033[0m" % t
+    dim = lambda t: "\033[2m%s\033[0m" % t
+    rows, start = [], 1
+    for fam, d, l in FAMILIES:
+        if state["dark"] == d and state["light"] == l:
+            start = len(rows) + 1
+        rows.append("fam\t%s\t%s  %s" % (fam, bold(fam), dim(FAMILY_INFO.get(fam, ("", ""))[0])))
+        for n, t in THEMES.items():
+            if t["family"] == fam:
+                cur = "*" if state.get(t["appearance"]) == n else " "
+                rows.append("one\t%s\t  %s %-5s %-24s %s" % (n, cur, t["appearance"], n, swatch(t, True)))
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    with open(PICK_ORIG, "w") as f:
+        json.dump(state, f)
+    me = shlex.quote(SELF)
+    cmd = ["fzf", "--ansi", "--delimiter=\t", "--with-nth=3", "--layout=reverse", "--no-sort", "--cycle",
+           "--prompt=theme › ", "--info=hidden",
+           "--header=enter: apply   esc: keep %s / %s   (herdr and nvim switch as you move)"
+           % (state["dark"], state["light"]),
+           "--preview=%s _preview {1} {2}" % me, "--preview-window=right,58%,border-left",
+           "--bind=load:pos(%d)" % start, "--bind=focus:execute-silent(%s _live {1} {2})" % me]
+    r = subprocess.run(cmd, input="\n".join(rows), stdout=subprocess.PIPE, text=True)
+    choice = r.stdout.strip().split("\t") if r.returncode == 0 else None
+    if not choice or len(choice) < 2:
+        cmd_live("restore", None)
+        del CHANGED[:]
+        print("unchanged: %s / %s" % (state["dark"], state["light"]))
+        return
+    del CHANGED[:]
+    apply(picked(state, choice[0], choice[1]))
+
+
+def pick_plain(state):
+    print("(no fzf: plain list; install fzf for search and live preview)\n")
+    for i, (fam, d, l) in enumerate(FAMILIES, 1):
+        cur = "*" if (state["dark"], state["light"]) == (d, l) else " "
+        print("%s%2d  %-17s %s" % (cur, i, fam, FAMILY_INFO.get(fam, ("", ""))[0]))
+    try:
+        ans = input("\nfamily number or theme name (enter: keep): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        ans = ""
+    if not ans:
+        print("unchanged: %s / %s" % (state["dark"], state["light"]))
+        return
+    if ans.isdigit() and 1 <= int(ans) <= len(FAMILIES):
+        return apply(picked(state, "fam", FAMILIES[int(ans) - 1][0]))
+    fam = family_of(ans.lower())
+    apply(picked(state, "fam", fam) if fam else picked(state, "one", resolve(ans)))
+
+
+# --- wallpaper preview ---------------------------------------------------------------
+def cmd_wallpaper_preview(state):
+    dark, light = THEMES[state["dark"]], THEMES[state["light"]]
+    path, _ = wallpaper_target(dark, light)
+    if not os.path.exists(path):
+        print("rendering the wallpaper first...")
+        apply_wallpaper(dark, light, dict(state, wallpaper=True))
+    exe = wallgen()
+    if not exe or not os.path.exists(path):
+        sys.exit("\n".join(WARNINGS) or "no wallpaper")
+    out = os.path.join(CACHE_DIR, "wallpaper-frames.png")
+    subprocess.run([exe, "sheet", path, out] + wall_sheet_entries(), check=True)
+    subprocess.run(["open", "-a", "Preview", out])
+    print("opened %s  (%d frames, night to dusk: %s by night, %s by day)" % (out.replace(HOME, "~"), len(wall_sheet_entries()),
+                                                               dark["name"], light["name"]))
+
+
+# --- menu bar ------------------------------------------------------------------------
+MENUBAR_SWIFT = r"""
+// Menu-bar switcher for `theme`: argv[1] is the theme script. The menu is rebuilt from
+// `theme _menu` every time it opens; choosing an entry runs `theme set ...`.
+import AppKit
+import Carbon.HIToolbox
+
+let script = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "theme"
+
+func color(_ hex: String) -> NSColor {
+    var v: UInt64 = 0
+    Scanner(string: String(hex.dropFirst())).scanHexInt64(&v)
+    return NSColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255,
+                   blue: CGFloat(v & 255) / 255, alpha: 1)
+}
+
+func swatch(_ colors: [String]) -> NSImage {
+    let img = NSImage(size: NSSize(width: 40, height: 14), flipped: false) { r in
+        let bg = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
+        color(colors.first ?? "#808080").setFill(); bg.fill()
+        NSColor.separatorColor.setStroke(); bg.stroke()
+        for (i, c) in colors.dropFirst().prefix(4).enumerated() {
+            color(c).setFill()
+            NSBezierPath(ovalIn: NSRect(x: 5 + CGFloat(i) * 8.5, y: 4, width: 6, height: 6)).fill()
+        }
+        return true
+    }
+    return img
+}
+
+// The sample code drawn in a theme's own colours: {"bg", "row", "row_index", "lines": [[[text, colour]]]}
+func sampleImage(_ s: [String: Any]) -> NSImage? {
+    guard let bg = s["bg"] as? String, let lines = s["lines"] as? [[[String]]] else { return nil }
+    let row = s["row"] as? String ?? bg, rowIndex = s["row_index"] as? Int ?? -1
+    let font = NSFont.monospacedSystemFont(ofSize: 10.5, weight: .regular)
+    let lh: CGFloat = 14, padX: CGFloat = 10, padY: CGFloat = 7, width: CGFloat = cardWidth
+    let height = CGFloat(lines.count) * lh + padY * 2
+    return NSImage(size: NSSize(width: width, height: height), flipped: true) { r in
+        NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).addClip()
+        color(bg).setFill(); r.fill()
+        for (i, pieces) in lines.enumerated() {
+            let y = padY + CGFloat(i) * lh
+            if i == rowIndex { color(row).setFill(); NSRect(x: 0, y: y, width: width, height: lh).fill() }
+            let str = NSMutableAttributedString()
+            for p in pieces where p.count == 2 {
+                str.append(NSAttributedString(string: p[0], attributes: [.font: font, .foregroundColor: color(p[1])]))
+            }
+            str.draw(at: NSPoint(x: padX, y: y + 1))
+        }
+        return true
+    }
+}
+
+let cardWidth: CGFloat = 330
+
+func label(_ text: String, size: CGFloat, bold: Bool = false, secondary: Bool = false) -> NSTextField {
+    let l = NSTextField(wrappingLabelWithString: text)
+    l.font = bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size)
+    if secondary { l.textColor = .secondaryLabelColor }
+    l.preferredMaxLayoutWidth = cardWidth
+    l.widthAnchor.constraint(equalToConstant: cardWidth).isActive = true
+    return l
+}
+
+// A button that runs a closure.
+final class ActionButton: NSButton {
+    var handler: (() -> Void)?
+    convenience init(_ title: String, _ handler: @escaping () -> Void) {
+        self.init(frame: .zero)
+        self.title = title
+        self.handler = handler
+        // a standard small push button: menus have no default button, so no accent colour
+        bezelStyle = .push
+        controlSize = .small
+        font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
+        target = self
+        action = #selector(fire)
+    }
+    @objc func fire() { handler?() }
+}
+
+// A card in a family's submenu: name + Apply button, philosophy, look, dark + light sample.
+func cardView(_ f: [String: Any], apply: (() -> Void)? = nil) -> NSView {
+    let stack = NSStackView()
+    stack.orientation = .vertical
+    stack.alignment = .leading
+    stack.spacing = 6
+    stack.edgeInsets = NSEdgeInsets(top: 6, left: 14, bottom: 8, right: 14)
+    let title = NSTextField(labelWithString: f["name"] as? String ?? "")
+    title.font = .boldSystemFont(ofSize: 13)
+    let row = NSStackView(views: [title])
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.widthAnchor.constraint(equalToConstant: cardWidth).isActive = true
+    if let apply = apply {
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        row.addArrangedSubview(spacer)
+        let current = (f["current"] as? Bool) == true
+        let b = ActionButton(current ? "Applied" : "Apply", apply)
+        b.isEnabled = !current
+        row.addArrangedSubview(b)
+    }
+    stack.addArrangedSubview(row)
+    // the philosophy first and in full text colour: it is what the choice rests on
+    if let idea = f["idea"] as? String, !idea.isEmpty {
+        let l = label(idea.prefix(1).uppercased() + idea.dropFirst(), size: 13)
+        stack.addArrangedSubview(l)
+        stack.setCustomSpacing(4, after: l)
+    }
+    if let looks = f["looks"] as? String, !looks.isEmpty {
+        let l = label("Looks: " + looks, size: 11.5, secondary: true)
+        stack.addArrangedSubview(l)
+        stack.setCustomSpacing(10, after: l)
+    }
+    for key in ["sample_dark", "sample_light"] {
+        if let s = f[key] as? [String: Any], let img = sampleImage(s) {
+            let iv = NSImageView(image: img)
+            iv.imageScaling = .scaleNone
+            iv.widthAnchor.constraint(equalToConstant: img.size.width).isActive = true
+            iv.heightAnchor.constraint(equalToConstant: img.size.height).isActive = true
+            stack.addArrangedSubview(iv)
+        }
+    }
+    stack.layoutSubtreeIfNeeded()
+    stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
+    return stack
+}
+
+// ---- search window (⌃⌥⌘T): type to filter, ↑↓ to move, Enter applies, Esc closes ----
+
+final class KeyPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
+}
+
+struct PickRow {
+    let fam: [String: Any]
+    let name: String
+    let sub: String
+    let swatch: [String]?
+    let variant: Bool
+    let current: Bool
+    let text: String  // what a search looks through, lowercased
+}
+
+final class Picker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSWindowDelegate {
+    let panel: KeyPanel
+    let search = NSSearchField()
+    let table = NSTableView()
+    let cardHost = FlippedView()
+    var all: [PickRow] = [], rows: [PickRow] = []
+    let apply: ([String]) -> Void
+    var shownCard = ""
+
+    init(apply: @escaping ([String]) -> Void) {
+        self.apply = apply
+        let W: CGFloat = 330 + 16 + cardWidth + 28 + 24, H: CGFloat = 520
+        panel = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
+                         styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView], backing: .buffered, defer: true)
+        super.init()
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
+        panel.level = .floating
+        panel.isReleasedWhenClosed = false
+        panel.delegate = self
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { panel.standardWindowButton(b)?.isHidden = true }
+
+        let bg = NSVisualEffectView()
+        bg.material = .popover
+        bg.blendingMode = .behindWindow
+        bg.state = .active
+        panel.contentView = bg
+
+        search.placeholderString = "Search themes"
+        search.font = .systemFont(ofSize: 15)
+        search.controlSize = .large
+        search.delegate = self
+        search.sendsSearchStringImmediately = true
+        search.translatesAutoresizingMaskIntoConstraints = false
+
+        let col = NSTableColumn(identifier: .init("c"))
+        table.addTableColumn(col)
+        table.headerView = nil
+        table.style = .inset
+        table.backgroundColor = .clear
+        table.dataSource = self
+        table.delegate = self
+        table.refusesFirstResponder = true  // typing always stays in the search field
+        table.target = self
+        table.doubleAction = #selector(applySelected)
+        let scroll = NSScrollView()
+        scroll.documentView = table
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+
+        cardHost.translatesAutoresizingMaskIntoConstraints = false
+        for v in [search, scroll, cardHost] as [NSView] { bg.addSubview(v) }
+        NSLayoutConstraint.activate([
+            search.topAnchor.constraint(equalTo: bg.topAnchor, constant: 16),
+            search.leadingAnchor.constraint(equalTo: bg.leadingAnchor, constant: 16),
+            search.trailingAnchor.constraint(equalTo: bg.trailingAnchor, constant: -16),
+            scroll.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 10),
+            scroll.leadingAnchor.constraint(equalTo: bg.leadingAnchor, constant: 4),
+            scroll.widthAnchor.constraint(equalToConstant: 330 + 12),
+            scroll.bottomAnchor.constraint(equalTo: bg.bottomAnchor, constant: -10),
+            cardHost.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 6),
+            cardHost.leadingAnchor.constraint(equalTo: scroll.trailingAnchor, constant: 4),
+            cardHost.trailingAnchor.constraint(equalTo: bg.trailingAnchor),
+            cardHost.bottomAnchor.constraint(equalTo: bg.bottomAnchor),
+        ])
+    }
+
+    var closedAt = Date.distantPast
+
+    func toggle() {
+        if panel.isVisible { panel.orderOut(nil); return }
+        if Date().timeIntervalSince(closedAt) < 0.3 { return }  // that click just closed it
+        load()
+        search.stringValue = ""
+        filter()
+        let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
+        if let f = screen?.visibleFrame {
+            panel.setFrameOrigin(NSPoint(x: f.midX - panel.frame.width / 2, y: f.maxY - f.height * 0.18 - panel.frame.height))
+        }
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(search)
+    }
+
+    func load() {
+        all = []
+        guard let obj = try? JSONSerialization.jsonObject(with: run(["_menu"])) as? [String: Any],
+              let fams = obj["families"] as? [[String: Any]] else { return }
+        for f in fams {
+            let name = f["name"] as? String ?? "", looks = f["looks"] as? String ?? "", idea = f["idea"] as? String ?? ""
+            all.append(PickRow(fam: f, name: name, sub: looks, swatch: f["swatch"] as? [String], variant: false,
+                               current: (f["current"] as? Bool) == true,
+                               text: [name, looks, idea].joined(separator: " ").lowercased()))
+            for kind in ["dark", "light"] {
+                for v in f[kind] as? [[String: Any]] ?? [] {
+                    let vn = v["name"] as? String ?? "", note = v["note"] as? String ?? ""
+                    all.append(PickRow(fam: f, name: vn, sub: note.isEmpty ? kind : kind + " · " + note,
+                                       swatch: v["swatch"] as? [String], variant: true,
+                                       current: (v["current"] as? Bool) == true,
+                                       text: [vn, kind, note].joined(separator: " ").lowercased()))
+                }
+            }
+        }
+    }
+
+    // Empty: every family. Otherwise families and variants whose text has every word,
+    // names that start with the query first, then names that contain it, then the rest.
+    func filter() {
+        let q = search.stringValue.lowercased().trimmingCharacters(in: .whitespaces)
+        if q.isEmpty {
+            rows = all.filter { !$0.variant }
+        } else {
+            let words = q.split(separator: " ").map(String.init)
+            func score(_ r: PickRow) -> Int {
+                let n = r.name.lowercased()
+                return n.hasPrefix(q) ? 0 : n.contains(q) ? 1 : r.variant ? 3 : 2
+            }
+            rows = all.enumerated()
+                .filter { _, r in words.allSatisfy { r.text.contains($0) } }
+                .sorted { a, b in (score(a.element), a.offset) < (score(b.element), b.offset) }
+                .map { $0.element }
+        }
+        table.reloadData()
+        let start = q.isEmpty ? (rows.firstIndex { $0.current } ?? 0) : 0
+        select(rows.isEmpty ? -1 : start)
+    }
+
+    func select(_ i: Int) {
+        guard i >= 0, i < rows.count else { table.deselectAll(nil); showCard(nil); return }
+        table.selectRowIndexes([i], byExtendingSelection: false)
+        table.scrollRowToVisible(i)
+        showCard(rows[i].fam)
+    }
+
+    func showCard(_ f: [String: Any]?) {
+        let name = f?["name"] as? String ?? ""
+        if name == shownCard { return }
+        shownCard = name
+        cardHost.subviews.forEach { $0.removeFromSuperview() }
+        guard let f = f else { return }
+        let v = cardView(f) { [weak self] in self?.choose(["set", name]) }
+        v.setFrameOrigin(.zero)
+        cardHost.addSubview(v)
+    }
+
+    func choose(_ args: [String]) {
+        panel.orderOut(nil)
+        apply(args)
+    }
+
+    @objc func applySelected() {
+        let i = table.selectedRow
+        guard i >= 0, i < rows.count else { return }
+        choose(["set", rows[i].name])
+    }
+
+    func controlTextDidChange(_ n: Notification) { filter() }
+
+    func control(_ c: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        switch sel {
+        case #selector(NSResponder.moveDown(_:)): select(min(table.selectedRow + 1, rows.count - 1)); return true
+        case #selector(NSResponder.moveUp(_:)): select(max(table.selectedRow - 1, 0)); return true
+        case #selector(NSResponder.insertNewline(_:)): applySelected(); return true
+        case #selector(NSResponder.cancelOperation(_:)): panel.orderOut(nil); return true
+        default: return false
+        }
+    }
+
+    func windowDidResignKey(_ n: Notification) {
+        panel.orderOut(nil)
+        closedAt = Date()
+    }
+
+    func numberOfRows(in t: NSTableView) -> Int { rows.count }
+
+    func tableView(_ t: NSTableView, heightOfRow row: Int) -> CGFloat { 38 }
+
+    func tableViewSelectionDidChange(_ n: Notification) {
+        let i = table.selectedRow
+        if i >= 0, i < rows.count { showCard(rows[i].fam) }
+    }
+
+    func tableView(_ t: NSTableView, viewFor col: NSTableColumn?, row: Int) -> NSView? {
+        let r = rows[row]
+        let name = NSTextField(labelWithString: r.name)
+        name.font = .systemFont(ofSize: 13, weight: r.current ? .semibold : .regular)
+        let sub = NSTextField(labelWithString: r.sub)
+        sub.font = .systemFont(ofSize: 11)
+        sub.textColor = .secondaryLabelColor
+        sub.lineBreakMode = .byTruncatingTail
+        let text = NSStackView(views: [name, sub])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 1
+        var views: [NSView] = []
+        if let s = r.swatch { views.append(NSImageView(image: swatch(s))) }
+        views.append(text)
+        if r.current {
+            let check = NSImageView(image: NSImage(systemSymbolName: "checkmark", accessibilityDescription: "current")!)
+            check.contentTintColor = .secondaryLabelColor
+            views += [NSView(), check]
+        }
+        let h = NSStackView(views: views)
+        h.orientation = .horizontal
+        h.spacing = 8
+        h.edgeInsets = NSEdgeInsets(top: 0, left: r.variant ? 14 : 2, bottom: 0, right: 6)
+        return h
+    }
+}
+
+func subtitle(_ it: NSMenuItem, _ text: String?) {
+    guard let t = text, !t.isEmpty else { return }
+    if #available(macOS 14.4, *) { it.subtitle = t }
+}
+
+func run(_ args: [String]) -> Data {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: script)
+    p.arguments = args
+    var env = ProcessInfo.processInfo.environment
+    env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
+    p.environment = env
+    let out = Pipe()
+    p.standardOutput = out
+    p.standardError = FileHandle.nullDevice
+    do { try p.run() } catch { return Data() }
+    let data = out.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    return data
+}
+
+final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    let menu = NSMenu()
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        item.button?.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: "Theme")
+        menu.delegate = self
+        menu.autoenablesItems = false
+        item.button?.target = self
+        item.button?.action = #selector(clicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.toolTip = "Themes (\(App.hotKeyLabel)) · right-click for more"
+        registerHotKey()
+    }
+
+    // Global shortcut ⌃⌥⌘T opens the search window. Carbon hot keys need no Accessibility permission,
+    // so this also works on a managed Mac.
+    var hotKey: EventHotKeyRef?
+    lazy var picker = Picker { [weak self] args in self?.perform(args) }
+
+    @objc func openPicker() { picker.toggle() }
+
+    @objc func clicked() {
+        let e = NSApp.currentEvent
+        if e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true {
+            item.menu = menu  // attach just for this click, so a left click stays the search window
+            item.button?.performClick(nil)
+            item.menu = nil
+        } else {
+            picker.toggle()
+        }
+    }
+    static let hotKeyLabel = "⌃⌥⌘T"
+
+    func registerHotKey() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, ud in
+            guard let ud = ud else { return noErr }
+            let app = Unmanaged<App>.fromOpaque(ud).takeUnretainedValue()
+            DispatchQueue.main.async { app.picker.toggle() }
+            return noErr
+        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
+        let id = EventHotKeyID(signature: OSType(0x54484d45), id: 1)  // 'THME'
+        let status = RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(controlKey | optionKey | cmdKey), id,
+                                         GetApplicationEventTarget(), 0, &hotKey)
+        if status != noErr { NSLog("theme-menubar: shortcut %@ is taken (%d)", App.hotKeyLabel, status) }
+    }
+
+    func entry(_ title: String, _ args: [String]?, _ swatchColors: [String]? = nil) -> NSMenuItem {
+        let it = NSMenuItem(title: title, action: args == nil ? nil : #selector(choose(_:)), keyEquivalent: "")
+        it.target = self
+        it.representedObject = args
+        it.isEnabled = args != nil
+        if let s = swatchColors { it.image = swatch(s) }
+        return it
+    }
+
+    // Right-click menu: the current pair and the utilities; picking themes is the search window.
+    func menuNeedsUpdate(_ m: NSMenu) {
+        m.removeAllItems()
+        if let obj = try? JSONSerialization.jsonObject(with: run(["_menu"])) as? [String: Any],
+           let cur = obj["current"] as? [String: String] {
+            m.addItem(entry("Dark   \(cur["dark"] ?? "")", nil))
+            m.addItem(entry("Light  \(cur["light"] ?? "")", nil))
+            m.addItem(.separator())
+        }
+        let find = NSMenuItem(title: "Search themes…", action: #selector(openPicker), keyEquivalent: "")
+        find.target = self
+        if hotKey != nil { subtitle(find, App.hotKeyLabel) }
+        m.addItem(find)
+        m.addItem(entry("Preview wallpaper frames", ["wallpaper", "preview"]))
+        m.addItem(entry("Re-apply everything", ["apply"]))
+        m.addItem(.separator())
+        m.addItem(NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    @objc func choose(_ s: NSMenuItem) {
+        guard let args = s.representedObject as? [String] else { return }
+        perform(args)
+    }
+
+    func perform(_ args: [String]) {
+        item.button?.appearsDisabled = true
+        DispatchQueue.global().async {
+            _ = run(args)
+            DispatchQueue.main.async { self.item.button?.appearsDisabled = false }
+        }
+    }
+}
+
+let app = NSApplication.shared
+let delegate = App()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
+"""
+MENUBAR_APP = os.path.join(SHARE, "theme-menubar")
+MENUBAR_LABEL = "local.theme-switcher.menubar"
+MENUBAR_PLIST = os.path.join(HOME, "Library", "LaunchAgents", MENUBAR_LABEL + ".plist")
+
+
+def menu_sample(t):
+    p = t["p"]
+    return {"bg": p["bg"], "row": row_color(p), "row_index": 4,
+            "lines": [[[x, p.get(k, p["fg"])] for x, k in pieces] for pieces in SAMPLE]}
+
+
+def cmd_menu_json(state):
+    fams = []
+    for fam, d, l in FAMILIES:
+        def variants(kind):
+            return [{"name": n, "note": VARIANT_INFO.get(n, ""), "current": state.get(kind) == n,
+                     "swatch": [t["p"]["bg"], t["p"]["accent"], t["p"]["red"], t["p"]["green"], t["p"]["yellow"]]}
+                    for n, t in THEMES.items() if t["family"] == fam and t["appearance"] == kind]
+        looks, idea = FAMILY_INFO.get(fam, ("", ""))
+        pd = THEMES[d]["p"]
+        fams.append({"name": fam, "looks": looks, "idea": idea, "dark": variants("dark"), "light": variants("light"),
+                     "sample_dark": menu_sample(THEMES[d]), "sample_light": menu_sample(THEMES[l]),
+                     "current": state["dark"] == d and state["light"] == l,
+                     "swatch": [pd["bg"], pd["accent"], pd["red"], pd["green"], pd["yellow"]]})
+    print(json.dumps({"current": {"dark": state["dark"], "light": state["light"]}, "families": fams}))
+
+
+def menubar_build():
+    exe = compile_swift("menubar", MENUBAR_SWIFT, "menu-bar app")
+    if not exe:
+        sys.exit("\n".join(WARNINGS) or "the menu-bar app needs swiftc (xcode-select --install)")
+    os.makedirs(SHARE, exist_ok=True)
+    if not os.path.exists(MENUBAR_APP) or read_bytes(MENUBAR_APP) != read_bytes(exe):
+        shutil.copy2(exe, MENUBAR_APP)  # stable path for the login item
+    return MENUBAR_APP
+
+
+def read_bytes(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def cmd_menubar(args):
+    import plistlib
+    sub = args[0] if args else "start"
+    uid = str(os.getuid())
+    if sub == "uninstall":
+        subprocess.run(["launchctl", "bootout", "gui/%s/%s" % (uid, MENUBAR_LABEL)], capture_output=True)
+        if os.path.exists(MENUBAR_PLIST):
+            os.remove(MENUBAR_PLIST)
+        subprocess.run(["pkill", "-f", MENUBAR_APP], capture_output=True)
+        print("menu-bar switcher removed")
+        return
+    app = menubar_build()
+    subprocess.run(["pkill", "-f", MENUBAR_APP], capture_output=True)  # restart with the new build
+    if sub == "install":
+        os.makedirs(os.path.dirname(MENUBAR_PLIST), exist_ok=True)
+        with open(MENUBAR_PLIST, "wb") as f:
+            plistlib.dump({"Label": MENUBAR_LABEL, "ProgramArguments": [app, SELF], "RunAtLoad": True,
+                           "KeepAlive": {"SuccessfulExit": False}, "ProcessType": "Interactive"}, f)
+        subprocess.run(["launchctl", "bootout", "gui/%s/%s" % (uid, MENUBAR_LABEL)], capture_output=True)
+        r = subprocess.run(["launchctl", "bootstrap", "gui/" + uid, MENUBAR_PLIST], capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit("launchctl: " + r.stderr.strip())
+        print("menu-bar switcher installed: starts at login (remove: theme menubar uninstall)")
+    else:
+        subprocess.Popen([app, SELF], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print("menu-bar switcher started (theme menubar install: also start it at login)")
+
 
 
 # ---------------------------------------------------------------------------
@@ -1593,11 +2839,13 @@ def family_of(word):
     if w in THEMES:  # an exact theme name (e.g. rose-pine-moon) means that one theme
         return None
     hits = [f for f in fams if f.startswith(w)] or [f for f in fams if w in f]
+    # "gruv" matches gruvbox and gruvbox-material: the one the others extend wins
+    hits = [h for h in hits if not any(h != o and h.startswith(o) for o in hits)]
     return hits[0] if len(hits) == 1 else None
 
 
-def swatch(t):
-    if not sys.stdout.isatty():
+def swatch(t, force=False):
+    if not force and not sys.stdout.isatty():
         return ""
     p = t["p"]
     out = ""
@@ -1606,19 +2854,85 @@ def swatch(t):
     return out + "\033[0m"
 
 
+# family -> (what it looks like, the idea behind it)
+FAMILY_INFO = {
+    "tokyonight": ("cool indigo night-city tones with vivid neon accents",
+                   "celebrates the lights of downtown Tokyo at night"),
+    "catppuccin": ("soft pastel, low-glare; ports for nearly every app",
+                   "soothing pastels, the same four flavours everywhere: from light Latte to dark Mocha"),
+    "gruvbox": ("warm retro browns and earthy accents, high contrast",
+                "retro groove: colours that are pleasant over long hours yet easy to tell apart"),
+    "rose-pine": ("muted dusky purples, rose and pine; calm and elegant",
+                  "all natural pine, faux fur and a bit of soho vibes for the classy minimalist"),
+    "everforest": ("green-tinted, warm and soft on the eyes",
+                   "a forest palette with soft contrast, designed to be comfortable and protect the eyes"),
+    "ayu": ("bright accents on deep blue-black (dark) or crisp white (light)",
+            "simple, bright and elegant: little decoration, clear syntax colours"),
+    "github": ("GitHub's own Primer colours, as on github.com",
+               "functional and accessible: the colours you already read code in on GitHub"),
+    "onedark": ("Atom's classic One Dark / One Light; balanced, neutral greys",
+                "harmonious, evenly weighted colours so nothing shouts during long sessions"),
+    "solarized": ("precise teal and cream palette",
+                  "colours chosen by their CIELAB lightness: the same accents work on dark and light, "
+                  "with selective contrast to reduce eye strain"),
+    "night-owl": ("deep navy with bright, readable accents",
+                  "made for working late at night; tested for colour-blindness and low-light rooms"),
+    "monokai": ("hot pink, lime and orange on charcoal",
+                "vivid colours that make code jump off the screen (Wimer Hazenberg, 2006); "
+                "Monokai Pro refines it with softer filters"),
+    "kanagawa": ("ink blues, faded parchment, wave foam",
+                 "the colours of Hokusai's woodblock print The Great Wave off Kanagawa"),
+    "flexoki": ("inky paper-and-ink colours; warm, prose-friendly",
+                "modelled on printing inks on warm paper, perceptually balanced, for reading and "
+                "writing as much as code (Steph Ango)"),
+    "nightfox": ("one family, seven moods: blue, carbon, Nord, teal, dusk; day and dawn",
+                 "one consistent structure across many styles, highly customisable"),
+    "dracula": ("purple, pink and green on dark slate",
+                "one palette for everything: the same colours in 400+ apps, so switching apps never jars"),
+    "gruvbox-material": ("Gruvbox, softened: gentler colours, lower contrast",
+                         "keeps Gruvbox's warmth but tones down saturation to protect the eyes over long sessions"),
+    "modus": ("crisp black-on-white / white-on-black with clear accents",
+              "accessibility first: every colour pair meets WCAG AAA (7:1 contrast), "
+              "with colour-blind-safe variants; Emacs' built-in themes"),
+    "oxocarbon": ("cool greys with vivid blue, pink and teal",
+                  "IBM's Carbon design system: a quiet monochrome base where colour is reserved for meaning"),
+}
+VARIANT_INFO = {
+    "tokyonight-night": "darkest", "tokyonight-storm": "lighter, bluer", "tokyonight-moon": "softer, purple-blue",
+    "catppuccin-mocha": "darkest", "catppuccin-macchiato": "medium", "catppuccin-frappe": "lightest dark",
+    "rose-pine": "main", "rose-pine-moon": "lighter, bluer",
+    "ayu-dark": "near-black", "ayu-mirage": "softer blue-grey",
+    "monokai": "original Sublime colours", "monokai-pro": "modern, softer charcoal",
+    "kanagawa-wave": "default, blue ink", "kanagawa-dragon": "darker, muted, earthy",
+    "nightfox": "blue", "carbonfox": "near-black, IBM Carbon", "nordfox": "Nord colours",
+    "terafox": "deep teal", "duskfox": "purple dusk (Rosé Pine-like)",
+    "dayfox": "warm paper", "dawnfox": "soft rose (Rosé Pine Dawn-like)",
+    "dracula": "", "alucard": "official light variant",
+}
+
+
 def cmd_list(state):
     tty = sys.stdout.isatty()
     bold = (lambda s: "\033[1m%s\033[0m" % s) if tty else (lambda s: s)
+    dim = (lambda s: "\033[2m%s\033[0m" % s) if tty else (lambda s: s)
     print("Available themes  (* = current;  `theme set <family>` uses the pair marked with ^)\n")
     for fam, d, l in FAMILIES:
-        print(bold(fam))
+        looks, idea = FAMILY_INFO.get(fam, ("", ""))
+        print(bold(fam) + ("  " + looks if looks else ""))
+        if idea:
+            import textwrap
+            width = max(60, shutil.get_terminal_size((100, 20)).columns - 2)
+            for line in textwrap.wrap(idea, width - 4):
+                print("    " + dim(line))
         for name, t in THEMES.items():
             if t["family"] != fam:
                 continue
             cur = "*" if state.get(t["appearance"]) == name else " "
             pair = "^" if name in (d, l) else " "
             nv = "" if t["nvim"] else "  (nvim: generated, no plugin)"
-            print("  %s%s %-5s  %-22s %s%s" % (cur, pair, t["appearance"], name, swatch(t), nv))
+            note = VARIANT_INFO.get(name, "")
+            print("  %s%s %-5s  %-22s %s%s%s" % (cur, pair, t["appearance"], name, swatch(t),
+                                               "  " + dim(note) if note else "", nv))
     print("\nUsage: theme set <dark> <light>  |  theme set <family>  |  theme dark|light <name>")
 
 
@@ -1629,31 +2943,29 @@ def cmd_status(state):
     print("\nMore: theme list  |  theme set <dark> <light>  |  theme --help")
 
 
-def apply(state):
-    dark, light = THEMES[state["dark"]], THEMES[state["light"]]
-    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
-    for step in (apply_herdr, apply_pi, apply_delta, apply_lazygit, apply_yazi, apply_nvim,
-                 apply_vivaldi):
-        try:
-            step(dark, light)
-        except Exception as e:  # keep going: one broken app must not block the rest
-            WARNINGS.append("%s failed: %s" % (step.__name__[6:], e))
-    try:
-        apply_wallpaper(dark, light, state)
-    except Exception as e:
-        WARNINGS.append("wallpaper failed: %s" % e)
-    write_json(STATE_FILE, state, "state")  # last: running nvims reload on this
-    print("dark  -> %s\nlight -> %s" % (dark["name"], light["name"]))
-    if CHANGED:
-        print("\nupdated: " + ", ".join(CHANGED))
-    else:
-        print("\nnothing to change")
-    for w in WARNINGS:
-        print("\nwarning: " + w)
-    print("\nherdr-app and running nvims switch now; restart lazygit, yazi and pi to see it.")
+def full_path():
+    """Started from the menu bar (launchd) or Finder, PATH is only /usr/bin:/bin:/usr/sbin:/sbin,
+    so herdr-app, ya, bat, delta, nvim and fzf in ~/.local/bin or Homebrew would not be found.
+    Add the usual user and Homebrew locations that exist, after whatever PATH already has."""
+    have = os.environ.get("PATH", "").split(os.pathsep)
+    extra = [os.path.join(HOME, ".local", "bin"), os.path.join(HOME, "bin"), "/opt/homebrew/bin",
+             "/opt/homebrew/sbin", "/usr/local/bin", os.path.join(HOME, ".cargo", "bin")]
+    add = [d for d in extra if d not in have and os.path.isdir(d)]
+    if add:
+        os.environ["PATH"] = os.pathsep.join([x for x in have if x] + add)
 
 
 def main(argv):
+    full_path()
+    global NOW
+    if "--now" in argv:
+        NOW = True
+        argv = [a for a in argv if a != "--now"]
+    hidden = {"_live": lambda a: cmd_live(*a[:2]), "_preview": lambda a: cmd_preview(*a[:2]),
+              "_wallpaper": lambda a: job_wallpaper(), "_vivaldi-wait": lambda a: job_vivaldi_wait(),
+              "_menu": lambda a: cmd_menu_json(load_state())}
+    if argv and argv[0] in hidden:
+        return hidden[argv[0]](argv[1:])
     state = load_state()
     if not argv or argv[0] in ("status", "current"):
         return cmd_status(state)
@@ -1679,11 +2991,20 @@ def main(argv):
         apply(state)
     elif cmd == "apply" and not args:
         apply(state)
+    elif cmd == "pick":
+        cmd_pick(state)
+    elif cmd == "wallpaper" and args == ["preview"]:
+        cmd_wallpaper_preview(state)
+    elif cmd == "menubar" and args in ([], ["install"], ["uninstall"]):
+        cmd_menubar(args)
+    elif cmd == "init" and args in ([], ["zsh"]):
+        print(shell_init(), end="")
     elif cmd == "wallpaper" and args in (["on"], ["off"]):
         state["wallpaper"] = args[0] == "on"
         apply(state)
     else:
-        sys.exit("usage: theme [list | set <dark> [<light>] | dark <name> | light <name> | apply | wallpaper on|off | --help]")
+        sys.exit("usage: theme [list | pick | set <dark> [<light>] | dark <name> | light <name> | apply [--now] |\n"
+                 "              wallpaper on|off|preview | menubar [install|uninstall] | init zsh | --help]")
 
 
 if __name__ == "__main__":
