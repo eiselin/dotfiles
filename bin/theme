@@ -1738,6 +1738,9 @@ WALL_CURVES = {
 WALL_NIGHT_BELOW = -12  # sun altitude below which it is night
 WALL_SUN_AZIMUTHS = (90, 180, 270)  # east, south, west: where the glow and the light centre sit
 WALL_MODES = ("dark", "light")
+# A hint of silver: every surface is blended this far towards a cool neutral grey of the same
+# brightness (hue, saturation), so the theme's colour reads through a brushed-metal sheen.
+WALL_SILVER = (0.30, (215 / 360.0, 0.07))
 
 
 def wall_frames(dark, light, mode="dark"):
@@ -1751,9 +1754,13 @@ def wall_frames(dark, light, mode="dark"):
     tint, glow = p["wall"].split(",") if "wall" in p else ("blue", "accent")
     curve = WALL_CURVES[mode]
 
+    def silver(c, lum):
+        amount, (sh, ss) = WALL_SILVER
+        return retone(mix(tone(sh, ss, lum), c, amount), lum)
+
     def frame(lum, vignette, tint, glow, alpha):
-        base = tone(h, sat, lum)
-        corner = mix(retone(p[tint], lum * 1.25, 0.6), base, 0.45)
+        base = silver(tone(h, sat, lum), lum)
+        corner = mix(silver(retone(p[tint], lum * 1.25, 0.6), lum * 1.25), base, 0.45)
         return [corner, base, base, p[glow], alpha, "%.2f" % vignette]
 
     frames = [frame(curve[0][0], curve[0][1], tint, glow, "0.12") + ["0.5", "0.5", "0.15", "0.95", "0"]]
