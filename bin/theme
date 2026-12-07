@@ -1825,7 +1825,7 @@ WALL_SUN_AZIMUTHS = (90, 180, 270)  # east, south, west: where the glow and the 
 WALL_MODES = ("dark", "light")
 # A hint of silver: every surface is blended this far towards a cool neutral grey of the same
 # brightness (hue, saturation), so the theme's colour reads through a silver sheen.
-WALL_SILVER = (0.55, (215 / 360.0, 0.06))
+WALL_SILVER = (0.65, (215 / 360.0, 0.06))
 WALL_BRIGHTNESS = 1.12  # scales every luminance in WALL_CURVES
 # Film halation: bright light bleeds a faint red-orange rim around the sun glow, per band (alpha).
 WALL_HALATION_COLOR = "#ff8a2a"  # orange: a redder rim reads pink over the silver
