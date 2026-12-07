@@ -1436,19 +1436,35 @@ func color(_ hex: String, _ a: CGFloat = 1) -> CGColor {
                    blue: CGFloat(v & 255) / 255, alpha: a)
 }
 
-// smooth 1-D value noise in [-1, 1] (hashed lattice, eased between points)
-func vnoise(_ x: Double, _ seed: UInt32) -> Double {
-    func hash(_ i: Int) -> Double {
-        var v = UInt32(truncatingIfNeeded: i) &* 2654435761 ^ seed
-        v ^= v >> 15; v = v &* 2246822519; v ^= v >> 13
-        return Double(v % 20001) / 10000 - 1
+// coarse film grain: random values on a lattice of `cell`-pixel cells, eased between lattice points,
+// so the grain comes in clumps a few pixels wide like a projected film print
+struct Clumps {
+    let cell: Double, lw: Int, vals: [Float]
+    init(_ w: Int, _ h: Int, _ cell: Double, _ seed: inout UInt32) {
+        self.cell = cell
+        lw = Int(Double(w) / cell) + 3
+        let lh = Int(Double(h) / cell) + 3
+        var v = [Float](repeating: 0, count: lw * lh)
+        for i in 0..<(lw * lh) {
+            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5
+            v[i] = Float(seed % 20001) / 10000 - 1
+        }
+        vals = v
     }
-    let i = Int(floor(x)), f = x - floor(x), e = f * f * (3 - 2 * f)
-    return hash(i) * (1 - e) + hash(i + 1) * e
+    func at(_ x: Int, _ y: Int) -> Double {
+        let fx = Double(x) / cell, fy = Double(y) / cell
+        let ix = Int(fx), iy = Int(fy)
+        var tx = fx - Double(ix), ty = fy - Double(iy)
+        tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty)
+        let i = iy * lw + ix
+        let top = Double(vals[i]) * (1 - tx) + Double(vals[i + 1]) * tx
+        let bot = Double(vals[i + lw]) * (1 - tx) + Double(vals[i + lw + 1]) * tx
+        return top * (1 - ty) + bot * ty
+    }
 }
 
 func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int,
-            _ brush: Double = 0, _ sheen: Double = 0) -> CGImage {
+            _ coarse: Double = 0, _ clump: Double = 2.5) -> CGImage {
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
     // gradients are drawn in 32-bit float and rounded to 8 bits only once, after the grain, so the
     // grain dithers the rounding (8-bit gradients leave steps that show as bands and rings)
@@ -1486,11 +1502,8 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int,
     // vignette centre (fractions of width / height from the top-left), defaults to the middle
     let fx = c.count > 7 ? Double(c[6]) ?? 0.5 : 0.5, fy = c.count > 7 ? Double(c[7]) ?? 0.5 : 0.5
     let cx = Double(w) * fx, cy = Double(h) * fy, rx = Double(w) / 2, ry = Double(h) / 2
-    // brushed metal: fine horizontal streaks (one random level per row, fading in and out along it)
-    var rows = [Double](repeating: 0, count: h)
-    for y in 0..<h { s ^= s << 13; s ^= s >> 17; s ^= s << 5; rows[y] = Double(s % 20001) / 10000 - 1 }
-    var streak = [Double](repeating: 0, count: h)
-    for y in 0..<h { streak[y] = (rows[max(0, y - 1)] + 2 * rows[y] + rows[min(h - 1, y + 1)]) / 4 }
+    // two sizes of clumps, so the coarse grain looks irregular rather than like a grid
+    let small = Clumps(w, h, max(1.2, clump), &s), large = Clumps(w, h, max(1.2, clump) * 2.3, &s)
     for i in 0..<(w * h) {
         s ^= s << 13; s ^= s >> 17; s ^= s << 5
         let r1 = Int(s % UInt32(g + 1))
@@ -1500,17 +1513,8 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int,
         // 0 at the centre, ~1 in the corners of a centred frame; keeps easing (never clamps, which
         // would leave a visible edge) when the centre is off to one side
         let d2 = (dx * dx + dy * dy) / 2
-        var keep = 1 - v * (1 - exp(-1.6 * d2)) / (1 - exp(-1.6))
-        // sheen: a soft, slanted band of reflected light through the light centre
-        if sheen > 0 {
-            let u = (Double(i % w) - cx) / Double(w) * 0.45 - (Double(i / w) - cy) / Double(h)
-            keep *= 1 + sheen * exp(-u * u / 0.018)
-        }
-        var bn = 0.0
-        if brush > 0 {
-            let y = i / w
-            bn = brush * streak[y] * (0.55 + 0.45 * vnoise(Double(i % w) / 380, UInt32(y % 977) &* 7919))
-        }
+        let keep = 1 - v * (1 - exp(-1.6 * d2)) / (1 - exp(-1.6))
+        let bn = coarse > 0 ? coarse * (small.at(i % w, i / w) + 0.5 * large.at(i % w, i / w)) : 0
         // small per-channel noise on top breaks up colour steps that HEIC's coarse colour coding shows
         for k in 0..<3 {
             var cn = 0
@@ -1571,8 +1575,8 @@ guard args.count == 4, let specData = FileManager.default.contents(atPath: args[
 }
 let grain = spec["grain"] as? Int ?? 3
 let chromaGrain = spec["chroma_grain"] as? Int ?? 0
-let brush = spec["brush"] as? Double ?? 0
-let sheen = spec["sheen"] as? Double ?? 0
+let coarse = spec["coarse"] as? Double ?? 0
+let clump = spec["clump"] as? Double ?? 2.5
 var w = 0, h = 0
 for sc in NSScreen.screens {
     w = max(w, Int(sc.frame.width * sc.backingScaleFactor))
@@ -1595,7 +1599,7 @@ CGImageMetadataSetTagWithPath(meta, nil, "apple_desktop:solar" as CFString, tag)
 let quality = spec["quality"] as? Double ?? 0.92
 let opts = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
 for (i, f) in frames.enumerated() {
-    let img = render(w, h, f, grain, chromaGrain, brush, sheen)
+    let img = render(w, h, f, grain, chromaGrain, coarse, clump)
     if i == 0 { CGImageDestinationAddImageAndMetadata(dest, img, meta, opts) }
     else { CGImageDestinationAddImage(dest, img, opts) }
 }
@@ -1686,15 +1690,15 @@ def wallgen():
 
 # Follows the sun: the dark theme by night, the light theme by day, warm frames around sunrise
 # and sunset. macOS picks the frame from the sun's real position, so it follows the seasons.
-WALL_GRAIN = "42"  # film grain strength (noise amplitude in 0-255 levels)
+WALL_GRAIN = "28"  # film grain strength (noise amplitude in 0-255 levels)
 WALL_VIGNETTE = {True: "0.58", False: "0.37"}  # corner darkening: dark frames, light frames
 # HEIC stores colour coarsely: without a little per-channel noise, subtle hue shifts show as blocks
 WALL_CHROMA_GRAIN = 6
 WALL_QUALITY = 0.88
-# Metal: brushed horizontal streaks (amplitude in 0-255 levels) and a soft slanted band of sheen
-# (extra brightness at its centre), on top of the silver blend (WALL_SILVER).
-WALL_BRUSH = 6.0
-WALL_SHEEN = 0.10
+# Coarse film grain, like a print projected in a cinema: clumps about WALL_CLUMP pixels wide
+# (amplitude in 0-255 levels), on top of the fine grain above.
+WALL_COARSE = 5.0
+WALL_CLUMP = 1.5
 # Wallpaper brightness is set as relative luminance (what the eye sees), not HSL lightness, so every
 # theme lands at the same brightness whatever its hue (HSL made saturated blues/teals far brighter).
 WALL_DARK_LUM = 0.065      # night
@@ -1772,7 +1776,7 @@ WALL_NIGHT_BELOW = -12  # sun altitude below which it is night
 WALL_SUN_AZIMUTHS = (90, 180, 270)  # east, south, west: where the glow and the light centre sit
 WALL_MODES = ("dark", "light")
 # A hint of silver: every surface is blended this far towards a cool neutral grey of the same
-# brightness (hue, saturation), so the theme's colour reads through a brushed-metal sheen.
+# brightness (hue, saturation), so the theme's colour reads through a silver sheen.
 WALL_SILVER = (0.45, (215 / 360.0, 0.06))
 
 
@@ -1916,7 +1920,7 @@ def wallpaper_target(dark, light, mode=None):
     import hashlib
     mode = mode or current_mode()
     spec = {"grain": int(WALL_GRAIN), "chroma_grain": WALL_CHROMA_GRAIN, "quality": WALL_QUALITY,
-            "brush": WALL_BRUSH, "sheen": WALL_SHEEN,
+            "coarse": WALL_COARSE, "clump": WALL_CLUMP,
             "frames": wall_frames(dark, light, mode), "solar": wall_solar()}
     blob = json.dumps(spec, sort_keys=True)
     tag = hashlib.sha1(blob.encode()).hexdigest()[:6]
