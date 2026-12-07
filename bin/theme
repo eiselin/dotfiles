@@ -1065,13 +1065,33 @@ def apply_lazygit(dark, light):
         lines = lines[:g] + block + lines[g:]
     else:
         lines = lines + ["", "gui:"] + block
+    # 4. make sure lazygit runs delta with the generated colours (a config from elsewhere, or a
+    #    machine where the dotfiles' lazygit config never landed, would show delta's defaults)
+    if "lazygit.gitconfig" not in "\n".join(lines):
+        lines = lazygit_add_delta(lines)
+        NOTES.append("lazygit: added a delta diff renderer that uses the theme's colours")
     write(path, "\n".join(lines) + "\n", "lazygit config.yml")
-    text = "\n".join(lines)
-    if "lazygit.gitconfig" not in text:
-        WARNINGS.append(
-            "lazygit: config.yml has no delta command using %s. Make lazygit's delta pager run:\n"
-            "    delta --config %s --features {{colorScheme}} --paging=never"
-            % (DELTA_FILE.replace(HOME, "~"), DELTA_FILE))
+
+
+def lazygit_add_delta(lines):
+    """Add delta, with the theme's colours, as lazygit's first diff renderer (cycle with `|`)."""
+    entry = [
+        "    - name: delta",
+        "      command: >-",
+        "        delta --config %s --features {{colorScheme}}" % DELTA_FILE,
+        "        --paging=never --line-numbers",
+        "        {{if gt .width 160}}--side-by-side --width={{width}}{{end}}",
+    ]
+    if "git:" not in lines:
+        return lines + ["", "git:", "  diffRenderers:"] + entry
+    g = lines.index("git:")
+    end = g + 1
+    while end < len(lines) and (lines[end].startswith(" ") or not lines[end].strip()):
+        end += 1
+    for k in range(g + 1, end):
+        if lines[k].rstrip() == "  diffRenderers:":
+            return lines[:k + 1] + entry + lines[k + 1:]
+    return lines[:g + 1] + ["  diffRenderers:"] + entry + lines[g + 1:]
 
 
 # ---------------------------------------------------------------------------
