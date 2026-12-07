@@ -1436,35 +1436,46 @@ func color(_ hex: String, _ a: CGFloat = 1) -> CGColor {
                    blue: CGFloat(v & 255) / 255, alpha: a)
 }
 
-// coarse film grain: random values on a lattice of `cell`-pixel cells, eased between lattice points,
-// so the grain comes in clumps a few pixels wide like a projected film print
+// coarse film grain: white noise softened by a box blur of the given radius, so the grain comes in
+// clumps a few pixels wide like a projected film print. No lattice: a regular grid would show as
+// moire when macOS scales the wallpaper to the screen.
 struct Clumps {
-    let cell: Double, lw: Int, vals: [Float]
-    init(_ w: Int, _ h: Int, _ cell: Double, _ seed: inout UInt32) {
-        self.cell = cell
-        lw = Int(Double(w) / cell) + 3
-        let lh = Int(Double(h) / cell) + 3
-        var v = [Float](repeating: 0, count: lw * lh)
-        for i in 0..<(lw * lh) {
+    let w: Int, vals: [Float]
+    init(_ w: Int, _ h: Int, _ radius: Int, _ seed: inout UInt32) {
+        self.w = w
+        var a = [Float](repeating: 0, count: w * h)
+        for i in 0..<(w * h) {
             seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5
-            v[i] = Float(seed % 20001) / 10000 - 1
+            a[i] = Float(seed % 20001) / 10000 - 1
         }
-        vals = v
+        let r = max(0, radius)
+        if r > 0 {
+            var b = [Float](repeating: 0, count: w * h)
+            for y in 0..<h {  // horizontal running sum
+                var acc: Float = 0
+                for x in -r...r { acc += a[y * w + min(max(x, 0), w - 1)] }
+                for x in 0..<w {
+                    b[y * w + x] = acc
+                    acc += a[y * w + min(x + r + 1, w - 1)] - a[y * w + max(x - r, 0)]
+                }
+            }
+            for x in 0..<w {  // vertical running sum
+                var acc: Float = 0
+                for y in -r...r { acc += b[min(max(y, 0), h - 1) * w + x] }
+                for y in 0..<h {
+                    a[y * w + x] = acc / Float(2 * r + 1)  // keeps roughly the strength of unblurred noise
+                    acc += b[min(y + r + 1, h - 1) * w + x] - b[max(y - r, 0) * w + x]
+                }
+            }
+        }
+        vals = a
     }
-    func at(_ x: Int, _ y: Int) -> Double {
-        let fx = Double(x) / cell, fy = Double(y) / cell
-        let ix = Int(fx), iy = Int(fy)
-        var tx = fx - Double(ix), ty = fy - Double(iy)
-        tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty)
-        let i = iy * lw + ix
-        let top = Double(vals[i]) * (1 - tx) + Double(vals[i + 1]) * tx
-        let bot = Double(vals[i + lw]) * (1 - tx) + Double(vals[i + lw + 1]) * tx
-        return top * (1 - ty) + bot * ty
-    }
+    func at(_ x: Int, _ y: Int) -> Double { Double(vals[y * w + x]) }
 }
 
 func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int,
-            _ coarse: Double = 0, _ clump: Double = 2.5) -> CGImage {
+            _ coarse: Double = 0, _ clump: Double = 2.5, _ halation: String = "#ff5a2e",
+            _ menubar: [Double] = []) -> CGImage {
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
     // gradients are drawn in 32-bit float and rounded to 8 bits only once, after the grain, so the
     // grain dithers the rounding (8-bit gradients leave steps that show as bands and rings)
@@ -1490,6 +1501,18 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int,
     let centre = CGPoint(x: CGFloat(w) * num(8, 0.15), y: CGFloat(h) * (1 - num(9, 0.95)))
     ctx.drawRadialGradient(glow, startCenter: centre, startRadius: 0, endCenter: centre,
                            endRadius: CGFloat(max(w, h)) * 0.8, options: [])
+    // halation: a faint red-orange rim around the glow, as bright light bleeds on film
+    let ha = CGFloat(c.count > 11 ? Double(c[11]) ?? 0 : 0)
+    if ha > 0 {
+        var hcols: [CGColor] = [], hlocs: [CGFloat] = []
+        for i in 0...48 {
+            let r = CGFloat(i) / 48, ring = r < 0.5 ? pow(sin(.pi * r / 0.5), 2) : 0
+            hcols.append(color(halation, ha * ring)); hlocs.append(r)
+        }
+        let hg = CGGradient(colorsSpace: cs, colors: hcols as CFArray, locations: hlocs)!
+        ctx.drawRadialGradient(hg, startCenter: centre, startRadius: 0, endCenter: centre,
+                               endRadius: CGFloat(max(w, h)) * 0.8, options: [])
+    }
     // vignette, per pixel: darkening grows smoothly with distance from the centre (no ring)
     let v = Double(c.count > 5 ? c[5] : "0") ?? 0
     // film grain: monochrome, triangular noise in [-grain, grain] (also hides banding)
@@ -1503,7 +1526,13 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int,
     let fx = c.count > 7 ? Double(c[6]) ?? 0.5 : 0.5, fy = c.count > 7 ? Double(c[7]) ?? 0.5 : 0.5
     let cx = Double(w) * fx, cy = Double(h) * fy, rx = Double(w) / 2, ry = Double(h) / 2
     // two sizes of clumps, so the coarse grain looks irregular rather than like a grid
-    let small = Clumps(w, h, max(1.2, clump), &s), large = Clumps(w, h, max(1.2, clump) * 2.3, &s)
+    let small = Clumps(w, h, Int((clump / 2).rounded()), &s)
+    let large = Clumps(w, h, Int((clump * 2.3 / 2).rounded()), &s)
+    // a tiny warm/cool shift per clump, like the dye clouds of a colour print
+    let dye = Clumps(w, h, Int((clump * 1.5 / 2).rounded()), &s)
+    // menu bar strip: [sRGB level it may not cross, height as a fraction of h, 1 = keep it light]
+    let mbLevel = menubar.count > 2 ? menubar[0] * 255 : -1
+    let mbRows = menubar.count > 2 ? Int(Double(h) * menubar[1]) : 0, mbLight = menubar.count > 2 && menubar[2] == 1
     for i in 0..<(w * h) {
         s ^= s << 13; s ^= s >> 17; s ^= s << 5
         let r1 = Int(s % UInt32(g + 1))
@@ -1513,13 +1542,28 @@ func render(_ w: Int, _ h: Int, _ c: [String], _ grain: Int, _ chroma: Int,
         // 0 at the centre, ~1 in the corners of a centred frame; keeps easing (never clamps, which
         // would leave a visible edge) when the centre is off to one side
         let d2 = (dx * dx + dy * dy) / 2
-        let keep = 1 - v * (1 - exp(-1.6 * d2)) / (1 - exp(-1.6))
-        let bn = coarse > 0 ? coarse * (small.at(i % w, i / w) + 0.5 * large.at(i % w, i / w)) : 0
+        var keep = 1 - v * (1 - exp(-1.6 * d2)) / (1 - exp(-1.6))
+        let r0 = Double(fp[i * 4]) * 255, g0 = Double(fp[i * 4 + 1]) * 255, b0 = Double(fp[i * 4 + 2]) * 255
+        var luma = (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0) * keep
+        let y = i / w
+        if y < mbRows && luma > 0 && (mbLight ? luma < mbLevel : luma > mbLevel) {
+            // eased from full strength at the top edge to none at the bottom of the strip
+            let u = Double(y) / Double(mbRows), t = (1 - u) * (1 - u) * (1 + 2 * u)  // smooth, no edge
+            // at most a gentle shade (a hard bar shows when a frame is far from the level)
+            let f = 1 + t * (min(max(mbLevel / luma, 0.86), 1.16) - 1)
+            keep *= f; luma *= f
+        }
+        // film grain shows most in the midtones and fades in deep shadows and bright highlights
+        let L = min(max(luma / 255, 0), 1)
+        let resp = (0.4 + 0.6 * 4 * L * (1 - L)) / 0.9
+        let bn = coarse > 0 ? coarse * (small.at(i % w, y) + 0.5 * large.at(i % w, y)) * resp : 0
+        let tint = coarse > 0 ? coarse * 0.4 * dye.at(i % w, y) * resp : 0
         // small per-channel noise on top breaks up colour steps that HEIC's coarse colour coding shows
         for k in 0..<3 {
             var cn = 0
             if chroma > 0 { s ^= s << 13; s ^= s >> 17; s ^= s << 5; cn = Int(s % UInt32(2 * chroma + 1)) - chroma }
-            let lvl = Double(fp[i * 4 + k]) * 255 * keep + Double(n + cn) + bn
+            let shift = k == 0 ? tint : (k == 2 ? -tint : 0)
+            let lvl = Double(fp[i * 4 + k]) * 255 * keep + Double(n) * resp + Double(cn) + bn + shift
             px[i * 4 + k] = UInt8(clamping: Int(lvl.rounded()))
         }
         px[i * 4 + 3] = 255
@@ -1577,6 +1621,8 @@ let grain = spec["grain"] as? Int ?? 3
 let chromaGrain = spec["chroma_grain"] as? Int ?? 0
 let coarse = spec["coarse"] as? Double ?? 0
 let clump = spec["clump"] as? Double ?? 2.5
+let halation = spec["halation_color"] as? String ?? "#ff5a2e"
+let menubar = spec["menubar"] as? [Double] ?? []
 var w = 0, h = 0
 for sc in NSScreen.screens {
     w = max(w, Int(sc.frame.width * sc.backingScaleFactor))
@@ -1599,7 +1645,7 @@ CGImageMetadataSetTagWithPath(meta, nil, "apple_desktop:solar" as CFString, tag)
 let quality = spec["quality"] as? Double ?? 0.92
 let opts = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
 for (i, f) in frames.enumerated() {
-    let img = render(w, h, f, grain, chromaGrain, coarse, clump)
+    let img = render(w, h, f, grain, chromaGrain, coarse, clump, halation, menubar)
     if i == 0 { CGImageDestinationAddImageAndMetadata(dest, img, meta, opts) }
     else { CGImageDestinationAddImage(dest, img, opts) }
 }
@@ -1757,9 +1803,11 @@ def dark_base(p, lum=None):
 # watches for that; `theme mode` swaps it too). Per band: (name, upper sun altitude, light centre
 # height, glow height). Below WALL_NIGHT_BELOW it is night.
 WALL_BANDS = (
-    ("deep twilight", -6, 0.84, 1.00),
+    ("deep twilight", -8, 0.84, 1.00),
+    ("blue hour", -4, 0.81, 1.00),
     ("twilight", 0, 0.78, 1.00),
-    ("golden hour", 6, 0.70, 0.92),
+    ("on the horizon", 3, 0.74, 0.96),
+    ("golden hour", 7, 0.70, 0.92),
     ("low sun", 15, 0.62, 0.82),
     ("mid sun", 30, 0.50, 0.62),
     ("high sun", 90, 0.42, 0.45),
@@ -1767,21 +1815,31 @@ WALL_BANDS = (
 # (luminance, vignette) for night, then each band: a gentle arc, no jumps at sunrise or sunset.
 # Dark mode stays dark (a lighter midday); light mode is lighter but still dims at night.
 WALL_CURVES = {
-    "dark": ((0.065, 0.58), (0.073, 0.57), (0.088, 0.55), (0.112, 0.52), (0.145, 0.48), (0.185, 0.45),
-             (0.225, 0.42)),
-    "light": ((0.150, 0.50), (0.172, 0.48), (0.208, 0.46), (0.268, 0.43), (0.335, 0.39), (0.410, 0.36),
-              (0.480, 0.34)),
+    "dark": ((0.065, 0.58), (0.073, 0.57), (0.080, 0.56), (0.088, 0.55), (0.100, 0.535), (0.112, 0.52),
+             (0.145, 0.48), (0.185, 0.45), (0.225, 0.42)),
+    "light": ((0.150, 0.50), (0.172, 0.48), (0.190, 0.47), (0.208, 0.46), (0.238, 0.445), (0.268, 0.43),
+              (0.335, 0.39), (0.410, 0.36), (0.480, 0.34)),
 }
 WALL_NIGHT_BELOW = -12  # sun altitude below which it is night
 WALL_SUN_AZIMUTHS = (90, 180, 270)  # east, south, west: where the glow and the light centre sit
 WALL_MODES = ("dark", "light")
 # A hint of silver: every surface is blended this far towards a cool neutral grey of the same
 # brightness (hue, saturation), so the theme's colour reads through a silver sheen.
-WALL_SILVER = (0.45, (215 / 360.0, 0.06))
+WALL_SILVER = (0.55, (215 / 360.0, 0.06))
+WALL_BRIGHTNESS = 1.12  # scales every luminance in WALL_CURVES
+# Film halation: bright light bleeds a faint red-orange rim around the sun glow, per band (alpha).
+WALL_HALATION_COLOR = "#ff8a2a"  # orange: a redder rim reads pink over the silver
+WALL_HALATION = {"twilight": 0.015, "on the horizon": 0.03, "golden hour": 0.03, "low sun": 0.015}
+# Menu bar: macOS picks its text colour from the wallpaper under it, so the top strip is kept
+# darker (dark mode) or lighter (light mode), by at most ~15% and fading out smoothly, so the
+# text flips less often between frames without a visible band.
+# (sRGB level the strip may not cross, strip height as a fraction of the screen height)
+WALL_MENUBAR = {"dark": 0.36, "light": 0.62, "height": 0.12}
 
 
 def wall_frames(dark, light, mode="dark"):
-    """Frames: [top, mid, bottom, glow, glow alpha, vignette, centre x, centre y, glow x, glow y, west].
+    """Frames: [top, mid, bottom, glow, glow alpha, vignette, centre x, centre y, glow x, glow y, west,
+    halation alpha].
     Frame 0 is night; then one per (band, direction). Every frame sits on the theme's background
     hue (the dark theme's in dark mode, the light theme's in light mode) at the band's perceived
     brightness; glow, tint side and light centre follow the sun, warm around sunrise and sunset."""
@@ -1796,18 +1854,22 @@ def wall_frames(dark, light, mode="dark"):
         return retone(mix(tone(sh, ss, lum), c, amount), lum)
 
     def frame(lum, vignette, tint, glow, alpha):
+        lum *= WALL_BRIGHTNESS
         base = silver(tone(h, sat, lum), lum)
         corner = mix(silver(retone(p[tint], lum * 1.25, 0.6), lum * 1.25), base, 0.45)
         return [corner, base, base, p[glow], alpha, "%.2f" % vignette]
 
-    frames = [frame(curve[0][0], curve[0][1], tint, glow, "0.12") + ["0.5", "0.5", "0.15", "0.95", "0"]]
+    frames = [frame(curve[0][0], curve[0][1], tint, glow, "0.12") + ["0.5", "0.5", "0.15", "0.95", "0", "0"]]
     for k, (name, _, cy, gy) in enumerate(WALL_BANDS):
         lum, vig = curve[k + 1]
         for az in WALL_SUN_AZIMUTHS:
             west = az > 180
             warm = "orange"  # sunrise and sunset glow (a theme's yellow is often dark mustard: reads olive)
-            if name in ("deep twilight", "twilight"):
-                f = frame(lum, vig, tint, warm, "0.06" if name == "deep twilight" else "0.10")
+            if name in ("deep twilight", "blue hour", "twilight"):
+                alpha = {"deep twilight": "0.06", "blue hour": "0.08", "twilight": "0.10"}[name]
+                f = frame(lum, vig, tint, warm, alpha)
+            elif name == "on the horizon":
+                f = frame(lum, vig, "orange", warm, "0.13")
             elif name == "golden hour":
                 f = frame(lum, vig, "orange", warm, "0.14")
             elif name == "low sun":
@@ -1816,7 +1878,8 @@ def wall_frames(dark, light, mode="dark"):
                 f = frame(lum, vig, tint, glow, "0.14")
             x = 0.5 + (az - 180) / 90.0 * 0.22
             gx = min(0.92, max(0.08, 0.5 + (az - 180) / 90.0 * 0.40))
-            frames.append(f + ["%.3f" % x, "%.3f" % cy, "%.3f" % gx, "%.3f" % gy, "1" if west else "0"])
+            frames.append(f + ["%.3f" % x, "%.3f" % cy, "%.3f" % gx, "%.3f" % gy, "1" if west else "0",
+                               "%.3f" % WALL_HALATION.get(name, 0)])
     return frames
 
 
@@ -1920,8 +1983,11 @@ def wallpaper_target(dark, light, mode=None):
     import hashlib
     mode = mode or current_mode()
     spec = {"grain": int(WALL_GRAIN), "chroma_grain": WALL_CHROMA_GRAIN, "quality": WALL_QUALITY,
-            "coarse": WALL_COARSE, "clump": WALL_CLUMP,
-            "frames": wall_frames(dark, light, mode), "solar": wall_solar()}
+            "coarse": WALL_COARSE, "clump": WALL_CLUMP, "halation_color": WALL_HALATION_COLOR,
+            "menubar": [WALL_MENUBAR[mode], WALL_MENUBAR["height"], 1 if mode == "light" else 0],
+            "frames": wall_frames(dark, light, mode), "solar": wall_solar(),
+            # a change to the renderer renders again too
+            "helper": hashlib.sha1(WALLGEN_SWIFT.encode()).hexdigest()[:8]}
     blob = json.dumps(spec, sort_keys=True)
     tag = hashlib.sha1(blob.encode()).hexdigest()[:6]
     name = (dark if mode == "dark" else light)["name"]
@@ -1974,12 +2040,14 @@ def wall_sheet_entries():
         i = 1 + band_of[band] * len(WALL_SUN_AZIMUTHS) + WALL_SUN_AZIMUTHS.index(az)
         return "%d=%s · %s%s" % (i, band, names[az], note)
     out = ["0=night"]
-    out += [e(b, 90) for b in ("deep twilight", "twilight", "golden hour")]
+    out += [e(b, 90) for b in ("deep twilight", "blue hour", "twilight", "on the horizon", "golden hour")]
     out += [e("low sun", 90), e("low sun", 180, " (winter noon)")]
     out += [e("mid sun", 90), e("mid sun", 180, " (spring/autumn noon)")]
     out += [e("high sun", 90), e("high sun", 180, " (summer noon)"), e("high sun", 270)]
-    out += [e(b, 270) for b in ("mid sun", "low sun", "golden hour", "twilight", "deep twilight")]
-    out += [e(b, 180, " (far north only)") for b in ("golden hour", "twilight", "deep twilight")]
+    out += [e(b, 270) for b in ("mid sun", "low sun", "golden hour", "on the horizon", "twilight", "blue hour",
+                                "deep twilight")]
+    out += [e(b, 180, " (far north only)") for b in ("golden hour", "on the horizon", "twilight", "blue hour",
+                                                    "deep twilight")]
     return out
 
 
