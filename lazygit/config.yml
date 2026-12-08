@@ -4,6 +4,7 @@ gui:
   nerdFontsVersion: "3"        # file icons in the files panel
   showNumstatInFilesView: true # +/- line counts next to changed files
   showBottomLine: false        # hide the Donate / Ask Question / version bar
+  commitGraphStyle: classic    # herdr says it is Ghostty but cannot draw the branch-drawing glyphs
 git:
   # Cycle renderers in the diff view with `|` (and `\` backwards).
   diffRenderers:
