@@ -325,17 +325,13 @@ theme("solarized-dark", "solarized", "dark", ("solarized", "solarized"), ["Solar
       "fg=#839496 red=#dc322f orange=#cb4b16 yellow=#b58900 green=#859900 cyan=#2aa198 blue=#268bd2 "
       "purple=#6c71c4 accent=#268bd2 author=#d33682",
       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
-      "#586e75 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3",
-      "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
-      "#002b36 #cb4b16 #586e75 #657b83 #839496 #6c71c4 #93a1a1 #fdf6e3")
+      "#586e75 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
 theme("solarized-light", "solarized", "light", ("solarized", "solarized"), ["Solarized (light)"],
       "bg=#fdf6e3 bg_dark=#eee8d5 bg_hl=#e6dfcb sel=#d9d2c2 surface=#93a1a1 comment=#93a1a1 muted=#839496 "
       "fg=#657b83 red=#dc322f orange=#cb4b16 yellow=#b58900 green=#859900 cyan=#2aa198 blue=#268bd2 "
       "purple=#6c71c4 accent=#268bd2 author=#d33682",
       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
-      "#657b83 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3",
-      "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
-      "#002b36 #cb4b16 #586e75 #657b83 #839496 #6c71c4 #93a1a1 #fdf6e3")
+      "#657b83 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
 
 # --- Night Owl / Light Owl (oxfist/night-owl.nvim; Light Owl has no plugin -> mini.base16) ---
 family("night-owl", "night-owl", "light-owl")
@@ -578,6 +574,17 @@ def row_color(p):
     reaches contrast 1.65 against bg in dark themes (GitHub Dark's level), 1.5 in light ones, keeping fg readable."""
     if "row" in p:
         return p["row"]
+    if 0.2 < _lum(p["bg"]) < 0.72:
+        # dimmed light paper (Moby Light): any darker row drags the coloured text far below the
+        # page's own contrast, so lift the row towards white instead, until coloured text
+        # (the weakest accent) reads at 4.5:1; it stands out as a lighter sheet
+        weakest = min((p[k] for k in ("red", "orange", "yellow", "green", "cyan", "blue", "purple")),
+                      key=lambda c: _contrast(c, p["bg"]))
+        for i in range(0, 101):
+            c = mix("#ffffff", p["bg"], i / 100.0)
+            if _contrast(weakest, c) >= 4.5:
+                return c
+        return "#ffffff"
     row = p["sel"]
     # text floor: 4.5, or a little below the theme's own fg-on-selection contrast if that is lower
     floor = min(4.5, 0.9 * _contrast(p["fg"], p["sel"]))
@@ -990,19 +997,28 @@ def syntax_theme_for(t, suffix=""):
 DELTA_FILE = os.path.join(XDG, "delta", "lazygit.gitconfig")
 
 
+def muted(c, hue, sat=0.6):
+    """c with the given hue (degrees) and its saturation scaled by sat, same lightness."""
+    import colorsys
+    r, g, b = (v / 255.0 for v in _rgb(c))
+    _, l, s = colorsys.rgb_to_hls(r, g, b)
+    return "#%02x%02x%02x" % tuple(round(v * 255) for v in colorsys.hls_to_rgb(hue / 360.0, l, s * sat))
+
+
 def delta_section(slot, t):
     p, o = t["p"], t["delta"]
     bg, tint, emph = p["bg"], 0.20, 0.35
     if t["appearance"] == "light" and _lum(bg) < 0.8:
-        # dimmed paper (Moby Light): a tint darker than the page pushes the syntax colours below
-        # ~2.7:1; lighter pastel bands keep them readable (~3.6:1) and still stand out by hue
-        bg, tint, emph = mix("#ffffff", bg, 0.7), 0.14, 0.26
-        # ...and code gets its own darker colours, so it reads >= 4.5:1 even on the emphasised
+        # dimmed paper (Moby Light): tinted bands on the page pushed the syntax colours below ~2.7:1
+        tint, emph = 0.20, 0.32  # on the dimmed page itself, so the bands are as dim as the theme
+        # muted too: a soft red and sage instead of pink and mint, which read fluorescent
+        red, green = muted(p["red"], 0, 1.0), muted(p["green"], 135, 0.7)
+        # ...and code gets its own darker colours, so it reads >= 5.5:1 even on the emphasised
         # bands (green Ruby strings on the green "added" band were the worst case)
-        bands = [mix(p["red"], bg, emph), mix(p["green"], bg, emph)]
+        bands = [mix(red, bg, emph), mix(green, bg, emph)]
         dp = dict(p)
         for k in ("fg", "muted", "comment", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "accent"):
-            need = 3.0 if k == "comment" else 4.5
+            need = 3.5 if k == "comment" else 5.5
             c = p[k]
             for i in range(1, 101):
                 if min(_contrast(c, b) for b in bands) >= need:
@@ -1012,12 +1028,13 @@ def delta_section(slot, t):
         t = dict(t, p=dp, bat=[])
         syntax = syntax_theme_for(t, "-diff")
     else:
+        red, green = p["red"], p["green"]
         syntax = syntax_theme_for(t)
     d = {
-        "minus": o.get("minus", mix(p["red"], bg, tint)),
-        "minus_emph": o.get("minus_emph", mix(p["red"], bg, emph)),
-        "plus": o.get("plus", mix(p["green"], bg, tint)),
-        "plus_emph": o.get("plus_emph", mix(p["green"], bg, emph)),
+        "minus": o.get("minus", mix(red, bg, tint)),
+        "minus_emph": o.get("minus_emph", mix(red, bg, emph)),
+        "plus": o.get("plus", mix(green, bg, tint)),
+        "plus_emph": o.get("plus_emph", mix(green, bg, emph)),
         "ln_minus": o.get("ln_minus", p["red"]), "ln_plus": o.get("ln_plus", p["green"]),
         "ln_zero": o.get("ln_zero", p["comment"]),
     }
@@ -1062,12 +1079,20 @@ def lazygit_config_path():
     return os.path.join(HOME, "Library", "Application Support", "lazygit", "config.yml")
 
 
+def inactive_row(p):
+    """lazygit's selected row in panels you're not in: the comment colour where text still reads on
+    it (>= 4.5), else the theme's line highlight (comment grey as a background drowned the text)."""
+    if _contrast(p["fg"], p["comment"]) >= 4.5:
+        return p["comment"]
+    return p["bg_hl"]
+
+
 def lazygit_colors(t):
     p = t["p"]
     c = {
         "activeBorderColor": [p["accent"], "bold"], "inactiveBorderColor": [p["muted"]],
         "searchingActiveBorderColor": [p["yellow"]], "optionsTextColor": [p["accent"]],
-        "selectedLineBgColor": [row_color(p)], "inactiveViewSelectedLineBgColor": [p["comment"]],
+        "selectedLineBgColor": [row_color(p)], "inactiveViewSelectedLineBgColor": [inactive_row(p)],
         "cherryPickedCommitFgColor": [p["accent"]], "cherryPickedCommitBgColor": [p["sel"]],
         "markedBaseCommitFgColor": [p["accent"]], "markedBaseCommitBgColor": [p["yellow"]],
         "unstagedChangesColor": [p["red"]], "defaultFgColor": [p["fg"]],
