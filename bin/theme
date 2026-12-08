@@ -85,7 +85,8 @@ DEFAULT_STATE = {"dark": "tokyonight-night", "light": "catppuccin-latte"}
 # from bg, see row_color), wall (the two palette colours the
 # wallpaper gradient is tinted with, as "tint,glow"; defaults to blue,accent), focus (the
 # focused pane / shown tab outline in herdr-app, where the theme's own ports use another
-# colour than its accent; defaults to accent).
+# colour than its accent; defaults to accent), tab (Vivaldi's selected tab; defaults to an accent tint
+# picked by vivaldi_selected_tab).
 # ansi = the 16 terminal colours (derived from the palette when omitted).
 
 NVIM_PLUGINS = {
@@ -365,7 +366,7 @@ theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
 theme("moby-light", "moby", "light", None, [],
       "bg=#d8d8d8 bg_dark=#cecece bg_hl=#cecece sel=#bfbfbf surface=#a9adb2 comment=#757c91 muted=#555b81 "
       "fg=#39384a red=#d72624 orange=#be4845 yellow=#896b01 green=#077f5d cyan=#097c7f blue=#396ad3 "
-      "purple=#994cc3 accent=#396ad3 author=#994cc3",
+      "purple=#994cc3 accent=#396ad3 author=#994cc3 tab=#2e55a9",
       "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272 "
       "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272")
 
@@ -2180,6 +2181,8 @@ def vivaldi_selected_tab(p):
     """In unified mode the selected tab is filled with the accent colour, on a tab bar in the
     background colour. Blend the theme accent into the background just enough that the tab
     stands out (contrast >= 1.8 against the bar) while its black/white text stays readable (>= 4.5)."""
+    if "tab" in p:  # the theme's own choice (e.g. a dimmed paper where no light tint stands out)
+        return p["tab"]
     for i in range(101):
         c = mix(p["accent"], p["bg"], i / 100.0)
         if _contrast(c, p["bg"]) >= 1.8 and vivaldi_text_contrast(c) >= 4.5:
@@ -2326,10 +2329,15 @@ def job_vivaldi_wait():
     import time
     if not claim("vivaldi-wait"):
         return
+    started = os.path.getmtime(SELF)
     try:
         while vivaldi_running():
             time.sleep(1)
         time.sleep(1)
+        if os.path.getmtime(SELF) != started:
+            # the script was updated while we waited (maybe with new themes): let the new one write
+            release("vivaldi-wait")
+            os.execv(sys.executable, [sys.executable, SELF, "_vivaldi-wait"])
         st = load_state()
         apply_vivaldi(THEMES[st["dark"]], THEMES[st["light"]])
         print(time.strftime("%H:%M"), "vivaldi:", ", ".join(CHANGED) or "up to date", WARNINGS or "")
