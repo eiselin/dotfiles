@@ -358,7 +358,11 @@ theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
       "purple=#c792ea accent=#82aaff author=#c792ea cursor=#bcc5d3",
       "#011627 #ef5350 #22da6e #c5e478 #82aaff #c792ea #21c7a8 #bcc5d3 "
       "#575656 #ef5350 #22da6e #ffeb95 #82aaff #c792ea #7fdbca #d6deeb",
-      nvim_remap={"#d6deeb": "#bcc5d3", "#ffffff": "#d6deeb"})
+      # every near-white night-owl.nvim uses, dimmed by the same amount (12% towards the background)
+      nvim_remap={"#d6deeb": "#bcc5d3", "#ffffff": "#d6deeb", "#d7dbe0": "#bdc3ca", "#e0e2ea": "#c5cad3",
+                  "#eef1f8": "#d2d7df", "#d2dee7": "#b9c6d0", "#cccccc": "#b4b6b8", "#c5e4fc": "#adcbe2",
+                  "#caece6": "#b2d2cf", "#d9f5dd": "#bfdac7",
+                  "#021727": "#011627"})  # the plugin's bg is one step off the terminal's
 theme("moby-light", "moby", "light", None, [],
       "bg=#d8d8d8 bg_dark=#cecece bg_hl=#cecece sel=#bfbfbf surface=#a9adb2 comment=#757c91 muted=#555b81 "
       "fg=#39384a red=#d72624 orange=#be4845 yellow=#896b01 green=#077f5d cyan=#097c7f blue=#396ad3 "
@@ -576,13 +580,11 @@ def row_color(p):
         return p["row"]
     if 0.2 < _lum(p["bg"]) < 0.72:
         # dimmed light paper (Moby Light): any darker row drags the coloured text far below the
-        # page's own contrast, so lift the row towards white instead, until coloured text
-        # (the weakest accent) reads at 4.5:1; it stands out as a lighter sheet
-        weakest = min((p[k] for k in ("red", "orange", "yellow", "green", "cyan", "blue", "purple")),
-                      key=lambda c: _contrast(c, p["bg"]))
+        # page's own contrast, so the row is a grey a shade lighter than the page (1.14:1). Not
+        # white: the user found a white row too stark.
         for i in range(0, 101):
             c = mix("#ffffff", p["bg"], i / 100.0)
-            if _contrast(weakest, c) >= 4.5:
+            if _contrast(c, p["bg"]) >= 1.14:
                 return c
         return "#ffffff"
     row = p["sel"]
@@ -861,7 +863,7 @@ def pi_theme(t):
         "accent": p["accent"], "border": p["blue"], "borderAccent": p["cyan"],
         "borderMuted": p["surface"], "success": p["green"], "error": p["red"],
         "warning": p["yellow"], "muted": p["muted"], "dim": p["comment"], "text": p["fg"],
-        "thinkingText": p["comment"], "selectedBg": p["sel"],
+        "thinkingText": p["comment"], "selectedBg": row_color(p),
         "scrollbarTrack": p["bg_hl"], "scrollbarThumb": p["comment"],
         "searchMatchBg": mix(p["yellow"], bg, 0.3), "searchMatchText": p["fg"],
         "userMessageBg": p["bg_hl"], "userMessageText": p["fg"],
@@ -1305,7 +1307,7 @@ rules = [
         um=s(fg=on, bg=p["red"], bold=True), ua=s(fg=p["red"], bg=p["bg_hl"]),
         ov=s(fg=p["fg"], bg=p["bg_dark"]), pl=s(fg=p["fg"], bold=True),
         pn=s(fg=p["accent"], bg=p["bg_hl"]), pe=s(fg=p["red"], bg=p["bg_hl"]),
-        act=s(fg=p["fg"], bg=p["sel"]), **p)
+        act=s(fg=p["fg"], bg=row_color(p)), **p)
 
 
 def apply_yazi(dark, light):
@@ -1377,7 +1379,7 @@ def base16(t):
 def nvim_module():
     themes = {}
     for name, t in THEMES.items():
-        e = {"background": t["appearance"], "base16": base16(t)}
+        e = {"background": t["appearance"], "base16": base16(t), "row": row_color(t["p"]), "ansi": ansi16(t)}
         if t["nvim"]:
             e["plugin"] = NVIM_PLUGINS[t["nvim"][0]][1]
             e["colorscheme"] = t["nvim"][1]
@@ -1414,6 +1416,10 @@ function M.apply(mode)
   M.mode = mode
   local name = M.state()[mode]
   local t = M.themes[name] or M.themes[M.default[mode]]
+  -- start from a clean slate: a colorscheme that doesn't clear (night-owl.nvim) would keep the
+  -- previous theme's groups (a light NormalNC inside a dark theme)
+  vim.cmd("highlight clear")
+  vim.g.colors_name = nil
   vim.o.background = t.background
   M.current = nil
   if t.colorscheme and pcall(vim.cmd.colorscheme, t.colorscheme) then M.current = name; return end
@@ -1421,6 +1427,7 @@ function M.apply(mode)
   local ok = pcall(function() require("mini.base16").setup({ palette = t.base16, use_cterm = true }) end)
   if ok then
     vim.g.colors_name = name
+    M.current = name
     vim.api.nvim_exec_autocmds("ColorScheme", { pattern = name })
   end
 end
@@ -1457,7 +1464,7 @@ end
 function M.remap()
   local t = M.current and M.themes[M.current]
   local map = t and t.remap
-  if not map or vim.g.colors_name ~= t.colorscheme and vim.g.colors_name ~= nil then return end
+  if not map then return end
   for name, hl in pairs(vim.api.nvim_get_hl(0, {})) do
     if not hl.link then
       local changed = false
@@ -1474,13 +1481,48 @@ function M.remap()
   end
 end
 
+-- the current line and selected menu item use the same row colour as lazygit, yazi, herdr and pi
+function M.row()
+  local t = M.current and M.themes[M.current]
+  if not t or not t.row then return end
+  for _, g in ipairs({ "CursorLine", "CursorLineNr", "CursorLineSign", "CursorLineFold", "PmenuSel" }) do
+    local hl = vim.api.nvim_get_hl(0, { name = g, link = false })
+    vim.api.nvim_set_hl(0, g, vim.tbl_extend("force", hl, { bg = t.row }))
+  end
+  -- the gutter takes the page background, so the highlighted row runs through it unbroken
+  -- (a gutter band in another shade cut the row off at the sign column)
+  for _, g in ipairs({ "LineNr", "LineNrAbove", "LineNrBelow", "SignColumn", "FoldColumn" }) do
+    local hl = vim.api.nvim_get_hl(0, { name = g, link = false })
+    if hl.bg then
+      hl.bg = nil
+      vim.api.nvim_set_hl(0, g, hl)
+    end
+  end
+  -- signs keep their colour but drop their own background
+  for name, hl in pairs(vim.api.nvim_get_hl(0, {})) do
+    if hl.bg and not hl.link and (name:match("^GitSigns") or name:match("^DiagnosticSign")) then
+      hl.bg = nil
+      vim.api.nvim_set_hl(0, name, hl)
+    end
+  end
+  -- :terminal uses the same 16 colours as herdr's terminals
+  for i, c in ipairs(t.ansi or {}) do vim.g["terminal_color_" .. (i - 1)] = c end
+end
+
 function M.fix_contrast()
   M.remap()
-  if vim.o.background ~= "dark" then return end
+  M.row()
   local get = function(n) return vim.api.nvim_get_hl(0, { name = n, link = false }) end
   local normal = get("Normal")
   if not normal.bg or not normal.fg then return end
   local bg, fg = rgb(normal.bg), rgb(normal.fg)
+  -- line numbers >= 3.0 against their own gutter (light themes too)
+  local ln = get("LineNr")
+  local lnbg = ln.bg and rgb(ln.bg) or bg
+  if ln.fg and contrast(rgb(ln.fg), lnbg) < 3.0 then
+    vim.api.nvim_set_hl(0, "LineNr", vim.tbl_extend("force", ln, { fg = hex(lift(rgb(ln.fg), fg, lnbg, 3.0)) }))
+  end
+  if vim.o.background ~= "dark" then return end
   local cl = get("CursorLine")
   local cur = cl.bg and rgb(cl.bg) or bg
   if lum(cur) < lum(bg) then cur = bg end -- a cursor line darker than the background: start from bg
@@ -1489,10 +1531,6 @@ function M.fix_contrast()
     vim.api.nvim_set_hl(0, "CursorLine", vim.tbl_extend("force", cl, { bg = new }))
     local cln = get("CursorLineNr")
     vim.api.nvim_set_hl(0, "CursorLineNr", vim.tbl_extend("force", cln, { bg = new }))
-  end
-  local ln = get("LineNr")
-  if ln.fg and contrast(rgb(ln.fg), bg) < 3.0 then
-    vim.api.nvim_set_hl(0, "LineNr", vim.tbl_extend("force", ln, { fg = hex(lift(rgb(ln.fg), fg, bg, 3.0)) }))
   end
 end
 
