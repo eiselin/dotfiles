@@ -86,7 +86,8 @@ DEFAULT_STATE = {"dark": "tokyonight-night", "light": "catppuccin-latte"}
 # wallpaper gradient is tinted with, as "tint,glow"; defaults to blue,accent), focus (the
 # focused pane / shown tab outline in herdr-app, where the theme's own ports use another
 # colour than its accent; defaults to accent), tab (Vivaldi's selected tab; defaults to an accent tint
-# picked by vivaldi_selected_tab).
+# picked by vivaldi_selected_tab), silver (how far the wallpaper is blended towards silver grey,
+# 0..1; defaults to WALL_SILVER's amount).
 # ansi = the 16 terminal colours (derived from the palette when omitted).
 
 NVIM_PLUGINS = {
@@ -124,12 +125,15 @@ def family(name, dark, light):
     FAMILIES.append((name, dark, light))
 
 
-def theme(name, fam, appearance, nvim, bat, pal, ansi=None, lazygit=None, delta=None, nvim_remap=None):
+def theme(name, fam, appearance, nvim, bat, pal, ansi=None, lazygit=None, delta=None, nvim_remap=None,
+          nvim_dim=0):
     """nvim_remap: {"#old": "#new"} applied to every highlight group (and terminal colour) after the
-    nvim colorscheme loads, for custom variants of a theme whose plugin hard-codes its colours."""
+    nvim colorscheme loads, for custom variants of a theme whose plugin hard-codes its colours.
+    nvim_dim: every other text colour the plugin sets is mixed this far towards the background."""
     p = _pal(pal)
     THEMES[name] = {
         "name": name, "family": fam, "appearance": appearance, "nvim_remap": nvim_remap or {},
+        "nvim_dim": nvim_dim,
         "nvim": nvim, "bat": bat, "p": p,
         "ansi": ansi.split() if ansi else None,
         "lazygit": lazygit or {}, "delta": delta or {},
@@ -192,25 +196,25 @@ family("catppuccin", "catppuccin-mocha", "catppuccin-latte")
 theme("catppuccin-mocha", "catppuccin", "dark", ("catppuccin", "catppuccin-mocha"), ["Catppuccin Mocha"],
       "bg=#1e1e2e bg_dark=#181825 bg_hl=#313244 sel=#45475a surface=#585b70 comment=#9399b2 muted=#a6adc8 "
       "fg=#cdd6f4 red=#f38ba8 orange=#fab387 yellow=#f9e2af green=#a6e3a1 cyan=#94e2d5 blue=#89b4fa "
-      "purple=#cba6f7 accent=#89b4fa cursor=#f5e0dc author=#b4befe focus=#b4befe",
+      "purple=#cba6f7 accent=#89b4fa cursor=#f5e0dc author=#b4befe focus=#b4befe wall=purple,author silver=0.35",
       "#45475a #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #a6adc8 "
       "#585b70 #f37799 #89d88b #ebd391 #74a8fc #f2aede #6bd7ca #bac2de")
 theme("catppuccin-macchiato", "catppuccin", "dark", ("catppuccin", "catppuccin-macchiato"), ["Catppuccin Macchiato"],
       "bg=#24273a bg_dark=#1e2030 bg_hl=#363a4f sel=#494d64 surface=#5b6078 comment=#939ab7 muted=#a5adcb "
       "fg=#cad3f5 red=#ed8796 orange=#f5a97f yellow=#eed49f green=#a6da95 cyan=#8bd5ca blue=#8aadf4 "
-      "purple=#c6a0f6 accent=#8aadf4 cursor=#f4dbd6 author=#b7bdf8 focus=#b7bdf8",
+      "purple=#c6a0f6 accent=#8aadf4 cursor=#f4dbd6 author=#b7bdf8 focus=#b7bdf8 wall=purple,author silver=0.35",
       "#494d64 #ed8796 #a6da95 #eed49f #8aadf4 #f5bde6 #8bd5ca #a5adcb "
       "#5b6078 #ed8796 #a6da95 #eed49f #8aadf4 #f5bde6 #8bd5ca #b8c0e0")
 theme("catppuccin-frappe", "catppuccin", "dark", ("catppuccin", "catppuccin-frappe"), ["Catppuccin Frappe"],
       "bg=#303446 bg_dark=#292c3c bg_hl=#414559 sel=#51576d surface=#626880 comment=#949cbb muted=#a5adce "
       "fg=#c6d0f5 red=#e78284 orange=#ef9f76 yellow=#e5c890 green=#a6d189 cyan=#81c8be blue=#8caaee "
-      "purple=#ca9ee6 accent=#8caaee cursor=#f2d5cf author=#babbf1 focus=#babbf1",
+      "purple=#ca9ee6 accent=#8caaee cursor=#f2d5cf author=#babbf1 focus=#babbf1 wall=purple,author silver=0.35",
       "#51576d #e78284 #a6d189 #e5c890 #8caaee #f4b8e4 #81c8be #a5adce "
       "#626880 #e78284 #a6d189 #e5c890 #8caaee #f4b8e4 #81c8be #b5bfe2")
 theme("catppuccin-latte", "catppuccin", "light", ("catppuccin", "catppuccin-latte"), ["Catppuccin Latte"],
       "bg=#eff1f5 bg_dark=#e6e9ef bg_hl=#ccd0da sel=#bcc0cc surface=#acb0be comment=#7c7f93 muted=#6c6f85 "
       "fg=#4c4f69 red=#d20f39 orange=#fe640b yellow=#df8e1d green=#40a02b cyan=#179299 blue=#1e66f5 "
-      "purple=#8839ef accent=#1e66f5 cursor=#dc8a78 author=#7287fd focus=#7287fd",
+      "purple=#8839ef accent=#1e66f5 cursor=#dc8a78 author=#7287fd focus=#7287fd wall=purple,author silver=0.35",
       "#5c5f77 #d20f39 #40a02b #df8e1d #1e66f5 #ea76cb #179299 #acb0be "
       "#6c6f85 #de293e #49af3d #eea02d #456eff #fe85d8 #2d9fa8 #bcc0cc")
 
@@ -354,19 +358,21 @@ theme("light-owl", "night-owl", "light", None, [],
 family("moby", "moby-dark", "moby-light")
 theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
       "bg=#011627 bg_dark=#010e1a bg_hl=#0b2942 sel=#1d3b53 surface=#234d70 comment=#637777 muted=#7e97ac "
-      "fg=#bcc5d3 red=#ef5350 orange=#f78c6c yellow=#ecc48d green=#addb67 cyan=#7fdbca blue=#82aaff "
-      "purple=#c792ea accent=#82aaff author=#c792ea cursor=#bcc5d3",
-      "#011627 #ef5350 #22da6e #c5e478 #82aaff #c792ea #21c7a8 #bcc5d3 "
-      "#575656 #ef5350 #22da6e #ffeb95 #82aaff #c792ea #7fdbca #d6deeb",
-      # every near-white night-owl.nvim uses, dimmed by the same amount (12% towards the background)
-      nvim_remap={"#d6deeb": "#bcc5d3", "#ffffff": "#d6deeb", "#d7dbe0": "#bdc3ca", "#e0e2ea": "#c5cad3",
+      "fg=#bcc5d3 red=#dc4e4d orange=#e38366 yellow=#d9b685 green=#9fcb62 cyan=#75cbbd blue=#789eee "
+      "purple=#b788da accent=#789eee author=#b788da cursor=#bcc5d3 wall=cyan,purple silver=0.35",
+      "#011627 #dc4e4d #1fca68 #b5d472 #789eee #b788da #1eb99e #bcc5d3 "
+      "#575656 #dc4e4d #1fca68 #ebda8c #789eee #b788da #75cbbd #d6deeb",
+      # every near-white night-owl.nvim uses, dimmed by the same amount (12% towards the background);
+      # every other text colour is toned down 8% by nvim_dim, like the palette accents above
+      nvim_dim=0.08, nvim_remap={"#d6deeb": "#bcc5d3", "#ffffff": "#d6deeb", "#d7dbe0": "#bdc3ca", "#e0e2ea": "#c5cad3",
                   "#eef1f8": "#d2d7df", "#d2dee7": "#b9c6d0", "#cccccc": "#b4b6b8", "#c5e4fc": "#adcbe2",
                   "#caece6": "#b2d2cf", "#d9f5dd": "#bfdac7",
-                  "#021727": "#011627"})  # the plugin's bg is one step off the terminal's
+                  "#021727": "#011627",  # the plugin's bg is one step off the terminal's
+                  "#637777": "#637777", "#7e97ac": "#7e97ac"})  # comments and muted text: not dimmed
 theme("moby-light", "moby", "light", None, [],
       "bg=#d8d8d8 bg_dark=#cecece bg_hl=#cecece sel=#bfbfbf surface=#a9adb2 comment=#757c91 muted=#555b81 "
       "fg=#39384a red=#d72624 orange=#be4845 yellow=#896b01 green=#077f5d cyan=#097c7f blue=#396ad3 "
-      "purple=#994cc3 accent=#396ad3 author=#994cc3 tab=#2e55a9",
+      "purple=#994cc3 accent=#396ad3 author=#994cc3 tab=#2e55a9 wall=cyan,purple silver=0.35",
       "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272 "
       "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272")
 
@@ -1383,8 +1389,9 @@ def nvim_module():
         if t["nvim"]:
             e["plugin"] = NVIM_PLUGINS[t["nvim"][0]][1]
             e["colorscheme"] = t["nvim"][1]
-        if t["nvim_remap"]:
+        if t["nvim_remap"] or t["nvim_dim"]:
             e["remap"] = {k.lower(): v.lower() for k, v in t["nvim_remap"].items()}
+            e["dim"], e["dim_to"] = t["nvim_dim"], t["p"]["bg"]
         themes[name] = e
     specs = [{"repo": r, "name": n} for r, n in list(NVIM_PLUGINS.values()) + [BASE16_PLUGIN]]
     return """-- Generated by the `theme` script; rerun `theme apply` instead of editing.
@@ -1421,7 +1428,7 @@ function M.apply(mode)
   vim.cmd("highlight clear")
   vim.g.colors_name = nil
   vim.o.background = t.background
-  M.current = nil
+  M.current, M.remapped = nil, false
   if t.colorscheme and pcall(vim.cmd.colorscheme, t.colorscheme) then M.current = name; return end
   pcall(function() require("lazy").load({ plugins = { "mini.base16" } }) end)
   local ok = pcall(function() require("mini.base16").setup({ palette = t.base16, use_cterm = true }) end)
@@ -1464,12 +1471,20 @@ end
 function M.remap()
   local t = M.current and M.themes[M.current]
   local map = t and t.remap
-  if not map then return end
+  if not map or M.remapped then return end  -- once per load: a second pass would dim twice
+  M.remapped = true
+  local dim, to = t.dim or 0, t.dim_to and tonumber(t.dim_to:sub(2), 16)
+  local function toned(n)  -- n mixed dim of the way towards the background
+    if dim == 0 or not to then return nil end
+    local a, b = rgb(n), rgb(to)
+    return hex(mix(a, b, dim))
+  end
   for name, hl in pairs(vim.api.nvim_get_hl(0, {})) do
     if not hl.link then
       local changed = false
       for _, k in ipairs({ "fg", "bg", "sp" }) do
         local new = hl[k] and map[string.format("#%%06x", hl[k])]
+        if not new and hl[k] and k ~= "bg" then new = toned(hl[k]) end
         if new then hl[k] = new; changed = true end
       end
       if changed then vim.api.nvim_set_hl(0, name, hl) end
@@ -2014,6 +2029,7 @@ def wall_frames(dark, light, mode="dark"):
 
     def silver(c, lum):
         amount, (sh, ss) = WALL_SILVER
+        amount = float(p.get("silver", amount))  # a theme can keep more of its own hue
         return retone(mix(tone(sh, ss, lum), c, amount), lum)
 
     def frame(lum, vignette, tint, glow, alpha):
@@ -2415,16 +2431,26 @@ def job_vivaldi_wait():
         return
     started = os.path.getmtime(SELF)
     try:
-        while vivaldi_running():
-            time.sleep(1)
-        time.sleep(1)
-        if os.path.getmtime(SELF) != started:
-            # the script was updated while we waited (maybe with new themes): let the new one write
-            release("vivaldi-wait")
-            os.execv(sys.executable, [sys.executable, SELF, "_vivaldi-wait"])
-        st = load_state()
-        apply_vivaldi(THEMES[st["dark"]], THEMES[st["light"]])
-        print(time.strftime("%H:%M"), "vivaldi:", ", ".join(CHANGED) or "up to date", WARNINGS or "")
+        while True:
+            while vivaldi_running():
+                time.sleep(0.2)  # poll fast: a quick quit-and-reopen must not slip past us
+            if os.path.getmtime(SELF) != started:
+                # the script was updated while we waited (maybe with new themes): let the new one write
+                release("vivaldi-wait")
+                os.execv(sys.executable, [sys.executable, SELF, "_vivaldi-wait"])
+            st = load_state()
+            dark, light = THEMES[st["dark"]], THEMES[st["light"]]
+            todo = vivaldi_pending(dark, light)
+            if vivaldi_running():
+                continue  # reopened before we could write: it would overwrite us on quit, wait again
+            for path, new, _ in todo:
+                write(path, new, "vivaldi (%s)" % os.path.basename(os.path.dirname(path)))
+            print(time.strftime("%H:%M"), "vivaldi:", ", ".join(CHANGED) or "up to date", WARNINGS or "")
+            time.sleep(3)
+            if not (vivaldi_running() and vivaldi_pending(dark, light)):
+                return
+            # Vivaldi came back within seconds and rewrote its old Preferences: try again at its next quit
+            del CHANGED[:]
     finally:
         release("vivaldi-wait")
 
