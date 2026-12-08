@@ -968,14 +968,15 @@ def bat_dir():
     return os.path.join(XDG, "bat")
 
 
-def syntax_theme_for(t):
-    """Official bat theme if delta knows it, else a generated tmTheme (needs bat)."""
-    for name in t["bat"]:
+def syntax_theme_for(t, suffix=""):
+    """Official bat theme if delta knows it, else a generated tmTheme (needs bat). With a suffix:
+    always a generated theme from t's palette (a variant made for one use, e.g. delta's diff bands)."""
+    for name in ([] if suffix else t["bat"]):
         if name in syntax_themes():
             return name
     if not have("bat"):
         return "ansi"
-    name = "ts-" + t["name"]
+    name = "ts-" + t["name"] + suffix
     path = os.path.join(bat_dir(), "themes", name + ".tmTheme")
     if write(path, tmtheme(t)) or name not in syntax_themes():
         subprocess.run(["bat", "cache", "--build"], capture_output=True)
@@ -991,19 +992,39 @@ DELTA_FILE = os.path.join(XDG, "delta", "lazygit.gitconfig")
 
 def delta_section(slot, t):
     p, o = t["p"], t["delta"]
-    bg = p["bg"]
+    bg, tint, emph = p["bg"], 0.20, 0.35
+    if t["appearance"] == "light" and _lum(bg) < 0.8:
+        # dimmed paper (Moby Light): a tint darker than the page pushes the syntax colours below
+        # ~2.7:1; lighter pastel bands keep them readable (~3.6:1) and still stand out by hue
+        bg, tint, emph = mix("#ffffff", bg, 0.7), 0.14, 0.26
+        # ...and code gets its own darker colours, so it reads >= 4.5:1 even on the emphasised
+        # bands (green Ruby strings on the green "added" band were the worst case)
+        bands = [mix(p["red"], bg, emph), mix(p["green"], bg, emph)]
+        dp = dict(p)
+        for k in ("fg", "muted", "comment", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "accent"):
+            need = 3.0 if k == "comment" else 4.5
+            c = p[k]
+            for i in range(1, 101):
+                if min(_contrast(c, b) for b in bands) >= need:
+                    break
+                c = mix("#000000", p[k], i / 100.0)
+            dp[k] = c
+        t = dict(t, p=dp, bat=[])
+        syntax = syntax_theme_for(t, "-diff")
+    else:
+        syntax = syntax_theme_for(t)
     d = {
-        "minus": o.get("minus", mix(p["red"], bg, 0.20)),
-        "minus_emph": o.get("minus_emph", mix(p["red"], bg, 0.35)),
-        "plus": o.get("plus", mix(p["green"], bg, 0.20)),
-        "plus_emph": o.get("plus_emph", mix(p["green"], bg, 0.35)),
+        "minus": o.get("minus", mix(p["red"], bg, tint)),
+        "minus_emph": o.get("minus_emph", mix(p["red"], bg, emph)),
+        "plus": o.get("plus", mix(p["green"], bg, tint)),
+        "plus_emph": o.get("plus_emph", mix(p["green"], bg, emph)),
         "ln_minus": o.get("ln_minus", p["red"]), "ln_plus": o.get("ln_plus", p["green"]),
         "ln_zero": o.get("ln_zero", p["comment"]),
     }
     b = "bold " if o.get("bold", True) else ""
     rows = [
         (t["appearance"], "true"),
-        ("syntax-theme", syntax_theme_for(t)),
+        ("syntax-theme", syntax),
         ("minus-style", 'syntax "%s"' % d["minus"]),
         ("minus-non-emph-style", 'syntax "%s"' % d["minus"]),
         ("minus-emph-style", '%ssyntax "%s"' % (b, d["minus_emph"])),
