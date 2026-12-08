@@ -107,10 +107,11 @@ NVIM_PLUGINS = {
     "gruvbox-material": ("sainnhe/gruvbox-material", "gruvbox-material"),
     "modus": ("miikanissi/modus-themes.nvim", "modus-themes.nvim"),
     "oxocarbon": ("nyoom-engineering/oxocarbon.nvim", "oxocarbon.nvim"),
+    "matteblack": ("tahayvr/matteblack.nvim", "matteblack.nvim"),
 }
 BASE16_PLUGIN = ("nvim-mini/mini.base16", "mini.base16")  # fallback for themes without a plugin
 
-FAMILIES = []  # (family, default dark, default light)
+FAMILIES = []  # (family, default dark, default light; None = dark-only, picking it keeps the light theme)
 THEMES = {}
 
 
@@ -508,6 +509,18 @@ theme("oxocarbon-light", "oxocarbon", "light", ("oxocarbon", "oxocarbon"), [],
       "bg=#ffffff bg_dark=#f0f0f0 bg_hl=#f0f0f0 sel=#d5d5d5 surface=#c6c6c6 comment=#90a4ae muted=#525252 "
       "fg=#37474f red=#da1e28 orange=#ff6f00 yellow=#8e6a00 green=#198038 cyan=#007d79 blue=#0f62fe "
       "purple=#673ab7 accent=#0f62fe author=#ee5396 wall=blue,cyan")
+
+# --- Matte Black (Omarchy's theme: terminal colours from omarchy themes/matte-black/colors.toml,
+# green (diffs, success) from tahayvr/matteblack.nvim's DiffAdd; blue/cyan/purple follow Omarchy's
+# terminal slots (amber, light grey, muted red) to keep it near-monochrome. Dark only: picking it
+# keeps the light theme. ---
+family("matte-black", "matte-black", None)
+theme("matte-black", "matte-black", "dark", ("matteblack", "matteblack"), [],
+      "bg=#121212 bg_dark=#0d0d0d bg_hl=#212121 sel=#333333 surface=#515151 comment=#8a8a8d muted=#a3a3a3 "
+      "fg=#bebebe red=#d35f5f orange=#f59e0b yellow=#ffc107 green=#10b981 cyan=#eaeaea blue=#e68e0d "
+      "purple=#d35f5f accent=#e68e0d cursor=#eaeaea author=#f59e0b wall=muted,accent",
+      "#333333 #d35f5f #ffc107 #b91c1c #e68e0d #d35f5f #bebebe #bebebe "
+      "#8a8a8d #b91c1c #ffc107 #b90a0a #f59e0b #b91c1c #eaeaea #ffffff")
 
 # ---------------------------------------------------------------------------
 # Colour helpers
@@ -2476,7 +2489,7 @@ PICK_ORIG = os.path.join(CACHE_DIR, "pick-original.json")
 def picked(orig, kind, name):
     st = dict(orig)
     if kind == "fam":
-        st.update(dark=resolve(name, "dark"), light=resolve(name, "light"))
+        st.update(family_pair(name))
     elif kind == "one":
         st[THEMES[name]["appearance"]] = name
     return st
@@ -2562,7 +2575,7 @@ def cmd_pick(state):
     dim = lambda t: "\033[2m%s\033[0m" % t
     rows, start = [], 1
     for fam, d, l in FAMILIES:
-        if state["dark"] == d and state["light"] == l:
+        if is_current(state, d, l):
             start = len(rows) + 1
         rows.append("fam\t%s\t%s  %s" % (fam, bold(fam), dim(FAMILY_INFO.get(fam, ("", ""))[0])))
         for n, t in THEMES.items():
@@ -2593,7 +2606,7 @@ def cmd_pick(state):
 def pick_plain(state):
     print("(no fzf: plain list; install fzf for search and live preview)\n")
     for i, (fam, d, l) in enumerate(FAMILIES, 1):
-        cur = "*" if (state["dark"], state["light"]) == (d, l) else " "
+        cur = "*" if is_current(state, d, l) else " "
         print("%s%2d  %-17s %s" % (cur, i, fam, FAMILY_INFO.get(fam, ("", ""))[0]))
     try:
         ans = input("\nfamily number or theme name (enter: keep): ").strip()
@@ -3149,8 +3162,8 @@ def cmd_menu_json(state):
         looks, idea = FAMILY_INFO.get(fam, ("", ""))
         pd = THEMES[d]["p"]
         fams.append({"name": fam, "looks": looks, "idea": idea, "dark": variants("dark"), "light": variants("light"),
-                     "sample_dark": menu_sample(THEMES[d]), "sample_light": menu_sample(THEMES[l]),
-                     "current": state["dark"] == d and state["light"] == l,
+                     "sample_dark": menu_sample(THEMES[d]), "sample_light": menu_sample(THEMES[l]) if l else None,
+                     "current": is_current(state, d, l),
                      "swatch": [pd["bg"], pd["accent"], pd["red"], pd["green"], pd["yellow"]]})
     print(json.dumps({"current": {"dark": state["dark"], "light": state["light"]}, "families": fams}))
 
@@ -3218,11 +3231,14 @@ def resolve(word, slot=None):
     w = word.lower().strip()
     fams = {f: (d, l) for f, d, l in FAMILIES}
     aliases = {"rosepine": "rose-pine", "tokyo-night": "tokyonight", "tokyo": "tokyonight",
-               "one-dark": "onedark", "one": "onedark", "nightowl": "night-owl", "gh": "github"}
+               "one-dark": "onedark", "one": "onedark", "nightowl": "night-owl", "gh": "github",
+               "matte": "matte-black", "matteblack": "matte-black"}
     w = aliases.get(w, w)
     if w in THEMES and (slot is None or THEMES[w]["appearance"] == slot):
         return w
     if w in fams and slot:
+        if fams[w][0 if slot == "dark" else 1] is None:
+            sys.exit("theme: %s has no %s theme (see `theme list`)" % (w, slot))
         return fams[w][0 if slot == "dark" else 1]
     cands = [n for n in THEMES if w in n and (slot is None or THEMES[n]["appearance"] == slot)]
     if len(cands) == 1:
@@ -3234,10 +3250,22 @@ def resolve(word, slot=None):
     sys.exit("theme: unknown theme '%s' (see `theme list`)" % word)
 
 
+def family_pair(fam):
+    """The state update for picking a family: its dark and light pair, or only the dark theme
+    for a dark-only family (the light theme stays as it is)."""
+    d, l = {f: (d, l) for f, d, l in FAMILIES}[fam]
+    return {"dark": d, "light": l} if l else {"dark": d}
+
+
+def is_current(state, d, l):
+    return state["dark"] == d and (l is None or state["light"] == l)
+
+
 def family_of(word):
     """Family name, alias or a fragment matching exactly one family (rose, gruv, cat) -> family."""
     aliases = {"rosepine": "rose-pine", "tokyo-night": "tokyonight", "tokyo": "tokyonight",
-               "one-dark": "onedark", "one": "onedark", "nightowl": "night-owl", "gh": "github"}
+               "one-dark": "onedark", "one": "onedark", "nightowl": "night-owl", "gh": "github",
+               "matte": "matte-black", "matteblack": "matte-black"}
     w = aliases.get(word, word)
     fams = [f for f, _, _ in FAMILIES]
     if w in fams:
@@ -3302,6 +3330,8 @@ FAMILY_INFO = {
               "with colour-blind-safe variants; Emacs' built-in themes"),
     "oxocarbon": ("cool greys with vivid blue, pink and teal",
                   "IBM's Carbon design system: a quiet monochrome base where colour is reserved for meaning"),
+    "matte-black": ("near-black greys with amber accents; dark only",
+                    "Omarchy's low-distraction theme: almost monochrome, colour only where it matters"),
 }
 VARIANT_INFO = {
     "tokyonight-night": "darkest", "tokyonight-storm": "lighter, bluer", "tokyonight-moon": "softer, purple-blue",
@@ -3384,7 +3414,7 @@ def main(argv):
         w = args[0].lower().strip()
         fam = family_of(w)
         if fam:  # a family (or a short form of one): set its dark and light pair
-            state.update(dark=resolve(fam, "dark"), light=resolve(fam, "light"))
+            state.update(family_pair(fam))
         else:
             name = resolve(w)
             state[THEMES[name]["appearance"]] = name
