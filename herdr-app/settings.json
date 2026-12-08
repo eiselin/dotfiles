@@ -5,6 +5,7 @@
   },
   "minimum_contrast": 1,
   "font_size": 15,
-  "font_weight": 600,
-  "font_weight_bold": 800
+  "font_weight": 650,
+  "font_weight_bold": 800,
+  "font": "JetBrains Mono Tuned"
 }

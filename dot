@@ -8,7 +8,7 @@
                                  install the repo's versions on this Mac
                                  (-n: only show what would happen)
 
-Apps: nvim herdr-app lazygit yazi pi bat theme   (default: all)
+Apps: nvim herdr-app lazygit yazi pi bat fonts theme   (default: all)
 
 Typical use:
   after changing a config here:   dot sync,  then git commit + push
@@ -217,6 +217,15 @@ def entries():
             names |= {f for f in os.listdir(d) if f.endswith(".tmTheme") and not f.startswith("ts-")}
     for n in sorted(names):
         add("bat", "bat/themes/" + n, os.path.join(bat, "themes", n))
+    # fonts we made ourselves (JetBrains Mono Tuned: a 650 weight cut from the variable font, used by
+    # herdr-app); only these, not every installed font
+    fonts = os.path.join(HOME, "Library", "Fonts")
+    names = set()
+    for d in (fonts, os.path.join(REPO, "fonts")):
+        if os.path.isdir(d):
+            names |= {f for f in os.listdir(d) if f.startswith("JetBrainsMonoTuned-") and f.endswith(".ttf")}
+    for n in sorted(names):
+        add("fonts", "fonts/" + n, os.path.join(fonts, n))
     # theme switcher + the theme choice
     add("theme", "bin/theme", os.path.join(HOME, ".local", "bin", "theme"))
     add("theme", "theme-switcher/state.json", os.path.join(CFG, "theme-switcher", "state.json"))
