@@ -352,7 +352,7 @@ theme("light-owl", "night-owl", "light", None, [],
       "#403f53 #de3d3b #08916a #daaa01 #288ed7 #d6438a #2aa298 #93a1a1")
 
 # --- Moby (custom): Night Owl with dimmer text in the dark half (fg #d6deeb -> #bcc5d3, white -> fg)
-# and a dimmer paper in the light half (Light Owl #fbfbfb -> #e2e2e2). nvim: night-owl.nvim with its
+# and a dimmer paper in the light half (Light Owl #fbfbfb -> #d8d8d8). nvim: night-owl.nvim with its
 # colours remapped; the light half has no plugin, so mini.base16 follows the palette. ---
 family("moby", "moby-dark", "moby-light")
 theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
@@ -363,11 +363,11 @@ theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
       "#575656 #ef5350 #22da6e #ffeb95 #82aaff #c792ea #7fdbca #d6deeb",
       nvim_remap={"#d6deeb": "#bcc5d3", "#ffffff": "#d6deeb"})
 theme("moby-light", "moby", "light", None, [],
-      "bg=#e2e2e2 bg_dark=#d8d8d8 bg_hl=#d8d8d8 sel=#c9c9c9 surface=#b3b7bc comment=#7d8497 muted=#5a6189 "
-      "fg=#403f53 red=#dd3533 orange=#c25250 yellow=#927201 green=#078662 cyan=#0a8387 blue=#4372d5 "
-      "purple=#994cc3 accent=#4372d5 author=#994cc3",
-      "#403f53 #dd3533 #078662 #927201 #237bbb #d33682 #22837b #697979 "
-      "#403f53 #dd3533 #078662 #927201 #237bbb #d33682 #22837b #697979")
+      "bg=#d8d8d8 bg_dark=#cecece bg_hl=#cecece sel=#bfbfbf surface=#a9adb2 comment=#757c91 muted=#555b81 "
+      "fg=#39384a red=#d72624 orange=#be4845 yellow=#896b01 green=#077f5d cyan=#097c7f blue=#396ad3 "
+      "purple=#994cc3 accent=#396ad3 author=#994cc3",
+      "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272 "
+      "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272")
 
 # --- Monokai (loctvl842/monokai-pro.nvim: classic / pro / light filters; line highlight, selection and
 # terminal colours as the plugin computes them; Monokai has no blue, so terminal blue is its orange) ---
