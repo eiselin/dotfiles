@@ -157,7 +157,8 @@ def yazi_own_plugins():
 
 def walk(root, skip=("*.d.ts", ".DS_Store")):
     out = []
-    for d, _, files in os.walk(root):
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if x not in (".git", "node_modules")]  # a plugin cloned with git: its files, not git's
         for f in files:
             if not any(fnmatch.fnmatch(f, pat) for pat in skip):
                 out.append(os.path.relpath(os.path.join(d, f), root))
@@ -348,18 +349,23 @@ def selected(apps):
 def cmd_status(apps):
     base = load_base()
     changed = 0
-    current = None
+    rows = {}
     for app, repo, live, tx in selected(apps):
         state, r, l = classify(repo, live, tx, base)
         if state in ("same", "absent"):
             if state == "same" and repo not in base:
                 base[repo] = sha(r)
             continue
-        if app != current:
-            print(c("1", app))
-            current = app
-        print("  %-55s %s" % (repo, describe(state, r, l)))
+        rows.setdefault(app, []).append((repo, state, r, l))
         changed += 1
+    for app, items in rows.items():
+        print(c("1", app))
+        new = [x[0] for x in items if only_here(*x[1:])]
+        for repo, state, r, l in items:
+            if not only_here(state, r, l):
+                print("  %-55s %s" % (repo, describe(state, r, l)))
+        for g in group_dirs(new):
+            print("  %-55s %s" % (g, c("2", "only on this Mac -> dot sync adds it")))
     save_base(base)
     if not changed:
         print("everything in step")
@@ -465,12 +471,37 @@ def cmd_apply(apps, force, dry):
         after_apply({d[0] for d in done}, [d[1] for d in done])
 
 
+def group_dirs(paths):
+    """Collapse the files of one mod or plugin folder into a single "folder/ (N files)" entry."""
+    groups, order = {}, []
+    for p in paths:
+        parts = p.split("/")
+        key = "/".join(parts[:3]) + "/" if len(parts) > 3 and parts[1] in ("mods", "plugins", "layouts") else p
+        if key not in groups:
+            groups[key] = 0
+            order.append(key)
+        groups[key] += 1
+    return ["%s (%d file%s)" % (k, groups[k], "" if groups[k] == 1 else "s") if k.endswith("/") else k
+            for k in order]
+
+
+def only_here(state, r, l):
+    """A file only this Mac has: never an error, just something `dot sync` would add."""
+    return r is None and l is not None and state in ("local", "unknown")
+
+
 def report(verb, done, skipped):
     for repo in done:
         print("  %s %s" % (c("32", "✓"), repo))
-    for repo, state, r, l in skipped:
+    real = [x for x in skipped if not only_here(*x[1:])]
+    new = [x[0] for x in skipped if only_here(*x[1:])]
+    for repo, state, r, l in real:
         print("  %s %-55s %s" % (c("31", "✗"), repo, describe(state, r, l)))
-    print("%s: %d file(s)%s" % (verb, len(done), ", skipped %d" % len(skipped) if skipped else ""))
+    if new and verb != "synced into the repo":
+        print(c("2", "  only on this Mac, left as is (`dot sync` would add them to the repo):"))
+        for g in group_dirs(new):
+            print(c("2", "    " + g))
+    print("%s: %d file(s)%s" % (verb, len(done), ", skipped %d" % len(real) if real else ""))
 
 
 def prune_backups():
