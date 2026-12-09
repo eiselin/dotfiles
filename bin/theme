@@ -1385,7 +1385,8 @@ def base16(t):
 def nvim_module():
     themes = {}
     for name, t in THEMES.items():
-        e = {"background": t["appearance"], "base16": base16(t), "row": row_color(t["p"]), "ansi": ansi16(t)}
+        e = {"background": t["appearance"], "base16": base16(t), "row": row_color(t["p"]), "ansi": ansi16(t),
+             "accents": [t["p"][k] for k in ("purple", "red", "orange", "cyan", "green", "blue")]}
         if t["nvim"]:
             e["plugin"] = NVIM_PLUGINS[t["nvim"][0]][1]
             e["colorscheme"] = t["nvim"][1]
@@ -1524,9 +1525,37 @@ function M.row()
   for i, c in ipairs(t.ansi or {}) do vim.g["terminal_color_" .. (i - 1)] = c end
 end
 
+-- flash.nvim labels link to Substitute and its matches to Search; many themes give both the same
+-- colour, so the labels vanish among the matches. Give labels the palette accent that stands out
+-- most from Search/IncSearch, in bold, with whichever of the page/text colour reads best on it.
+function M.flash()
+  local t = M.current and M.themes[M.current]
+  if not t or not t.accents then return end
+  local get = function(n) return vim.api.nvim_get_hl(0, { name = n, link = false }) end
+  local normal = get("Normal")
+  local bg = normal.bg and rgb(normal.bg) or (vim.o.background == "dark" and { 0, 0, 0 } or { 255, 255, 255 })
+  local fg = normal.fg and rgb(normal.fg) or (vim.o.background == "dark" and { 255, 255, 255 } or { 0, 0, 0 })
+  local avoid = {}
+  for _, g in ipairs({ "Search", "IncSearch" }) do
+    local h = get(g)
+    if h.bg then avoid[#avoid + 1] = rgb(h.bg) end
+  end
+  local function dist(a, b) return math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) + math.abs(a[3] - b[3]) end
+  local best, score
+  for _, h in ipairs(t.accents) do
+    local c = { tonumber(h:sub(2, 3), 16), tonumber(h:sub(4, 5), 16), tonumber(h:sub(6, 7), 16) }
+    local d = 1e9
+    for _, a in ipairs(avoid) do d = math.min(d, dist(c, a)) end
+    if not score or d > score + 60 then best, score = c, d end -- earlier accents win unless clearly better
+  end
+  local text = contrast(bg, best) >= contrast(fg, best) and bg or fg
+  vim.api.nvim_set_hl(0, "FlashLabel", { bg = hex(best), fg = hex(text), bold = true })
+end
+
 function M.fix_contrast()
   M.remap()
   M.row()
+  M.flash()
   local get = function(n) return vim.api.nvim_get_hl(0, { name = n, link = false }) end
   local normal = get("Normal")
   if not normal.bg or not normal.fg then return end

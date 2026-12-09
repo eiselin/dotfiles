@@ -1,16 +1,39 @@
-# Built-in defaults stay available too: z = fzf, Z = zoxide, s = fd, S = rg
+# Keys mirror nvim where possible. <Space> is the leader, like in nvim.
+# Built-in defaults that already match nvim: h/j/k/l, gg/G, / + n/N, v (visual), <C-d>/<C-u>.
+# Other built-ins: f = filter, z = fzf names, Z = zoxide, s = fd, S = rg.
 
+# Selecting moved from <Space> to <Space><Space>, because <Space> is now the leader.
 [[mgr.prepend_keymap]]
-on = "<C-f>"
+on = ["<Space>", "<Space>"]
+run = ["toggle", "arrow 1"]
+desc = "Selecteer bestand (toggle)"
+
+# <Space>ff = Telescope find_files in nvim
+[[mgr.prepend_keymap]]
+on = ["<Space>", "f", "f"]
 run = "plugin fzf"
 desc = "Zoek bestandsnamen (fuzzy, fzf)"
 
+# <Space>fg = Telescope live_grep in nvim
 [[mgr.prepend_keymap]]
-on = "f"
+on = ["<Space>", "f", "g"]
 run = "plugin fzf-content"
 desc = "Zoek in bestandsinhoud (fuzzy, rg + fzf)"
 
+# <Space>fG = the second grep in nvim; here: exact rg search, results as a list
 [[mgr.prepend_keymap]]
-on = "F"
+on = ["<Space>", "f", "G"]
 run = "search --via=rg"
 desc = "Zoek in bestandsinhoud (exact, rg)"
+
+# <Space>gg = LazyGit in nvim
+[[mgr.prepend_keymap]]
+on = ["<Space>", "g", "g"]
+run = 'shell "lazygit" --block'
+desc = "LazyGit"
+
+# Enter: step into a folder, open a file in the editor
+[[mgr.prepend_keymap]]
+on = "<Enter>"
+run = "plugin smart-enter"
+desc = "Map openen of bestand openen"

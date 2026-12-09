@@ -198,6 +198,23 @@ require("lazy").setup({
     },
   },
 
+  -- Flash: jump anywhere on screen with a few keystrokes.
+  -- s: type 1-2 chars, then the label · S: select a treesitter node · in an operator (d/y/c):
+  -- r remote jump, R treesitter search · while searching with / : <C-s> toggles flash labels.
+  -- f/F/t/T and ; , also get labels and work across lines.
+  {
+    "folke/flash.nvim",
+    event = "VeryLazy",
+    opts = {},
+    keys = {
+      { "s", mode = { "n", "x", "o" }, function() require("flash").jump() end, desc = "Flash" },
+      { "S", mode = { "n", "x", "o" }, function() require("flash").treesitter() end, desc = "Flash Treesitter" },
+      { "r", mode = "o", function() require("flash").remote() end, desc = "Remote Flash" },
+      { "R", mode = { "o", "x" }, function() require("flash").treesitter_search() end, desc = "Treesitter Search" },
+      { "<c-s>", mode = { "c" }, function() require("flash").toggle() end, desc = "Toggle Flash Search" },
+    },
+  },
+
   -- Auto-insert `end` after def/class/do/if in Ruby (and Lua, Vimscript)
   { "tpope/vim-endwise" },
 
@@ -213,6 +230,9 @@ require("lazy").setup({
         capabilities = require("cmp_nvim_lsp").default_capabilities(),
       })
       vim.lsp.enable("ruby_lsp")
+      -- ts_ls: TypeScript/JavaScript/TSX type errors, hover, go-to-definition.
+      -- Uses the project's own TypeScript (web/node_modules) when present.
+      vim.lsp.enable("ts_ls")
       vim.keymap.set("n", "gd", vim.lsp.buf.definition, { desc = "Go to definition" })
       vim.keymap.set("n", "<leader>e", vim.diagnostic.open_float, { desc = "Show diagnostic" })
       -- Calm diagnostics: text only on the cursor line, underline + gutter sign elsewhere,
@@ -242,6 +262,12 @@ require("lazy").setup({
         rubocop = {
           command = "bundle",
           prepend_args = { "exec", "rubocop" },
+          -- Run from the nearest folder with a Gemfile (e.g. api/), not nvim's cwd;
+          -- skip silently for Ruby files outside a Bundler project.
+          cwd = function(_, ctx)
+            return vim.fs.root(ctx.dirname, "Gemfile")
+          end,
+          require_cwd = true,
         },
       },
       format_on_save = { timeout_ms = 3000, lsp_format = "fallback" },
@@ -325,6 +351,23 @@ vim.api.nvim_create_autocmd("ColorScheme", {
     vim.api.nvim_set_hl(0, "LineNr", { fg = "#636A72" })
     vim.api.nvim_set_hl(0, "CursorLine", { bg = "#1E222A" })
     vim.api.nvim_set_hl(0, "CursorLineNr", { fg = "#E6B450", bg = "#1E222A", bold = true })
+  end,
+})
+
+-- flexoki readability for HTML/JSX: the theme colours tags, attributes, tag brackets
+-- and strings all in cyan (and built-in JSX tags like <div> in grey), so markup looks
+-- unhighlighted. Give each part its own flexoki colour (-400 shades dark, -600 light).
+vim.api.nvim_create_autocmd("ColorScheme", {
+  pattern = "flexoki*",
+  callback = function()
+    local dark = vim.o.background == "dark"
+    local blue = dark and "#4385BE" or "#205EA6"
+    local yellow = dark and "#D0A215" or "#AD8301"
+    local muted = dark and "#878580" or "#6F6E69"
+    vim.api.nvim_set_hl(0, "@tag", { fg = blue })
+    vim.api.nvim_set_hl(0, "@tag.builtin", { fg = blue })
+    vim.api.nvim_set_hl(0, "@tag.attribute", { fg = yellow })
+    vim.api.nvim_set_hl(0, "@tag.delimiter", { fg = muted })
   end,
 })
 
