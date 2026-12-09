@@ -155,6 +155,21 @@ def yazi_own_plugins():
     return [p for p in os.listdir(pdir) if p.endswith(".yazi") and p[:-5] not in managed]
 
 
+def yazi_missing_packages():
+    """Plugins and flavours package.toml asks for that aren't installed (the keymap may call them)."""
+    try:
+        uses = re.findall(r'use\s*=\s*"([^"]+)"', open(os.path.join(YAZI, "package.toml")).read())
+    except OSError:
+        return []
+    out = []
+    for use in uses:
+        name = re.split(r"[:/]", use)[-1]
+        name = name if name.endswith(".yazi") else name + ".yazi"
+        if not any(os.path.isdir(os.path.join(YAZI, d, name)) for d in ("plugins", "flavors")):
+            out.append(name[:-5])
+    return out
+
+
 def walk(root, skip=("*.d.ts", ".DS_Store")):
     out = []
     for d, dirs, files in os.walk(root):
@@ -527,8 +542,14 @@ def after_apply(apps, files):
     print("follow-up:")
     if any(f.startswith("nvim/") for f in files):
         run("nvim plugins pinned to lazy-lock.json", ["nvim", "--headless", "+Lazy! restore", "+qa"])
-    if "yazi/package.toml" in files:
-        run("yazi packages installed", ["ya", "pkg", "install"])
+    if "yazi" in apps or not apps or any(f.startswith("yazi/") for f in files):
+        missing = yazi_missing_packages()
+        if "yazi/package.toml" in files or missing:
+            label = "yazi packages installed" + (" (%s)" % ", ".join(missing) if missing else "")
+            if shutil.which("ya") and subprocess.run(["ya", "pkg", "--help"], capture_output=True).returncode != 0:
+                run(label, ["ya", "pack", "-i"])  # yazi before 25.5 called it `ya pack`
+            else:
+                run(label, ["ya", "pkg", "install"])
     if any(f.startswith("bat/") for f in files):
         run("bat cache rebuilt", ["bat", "cache", "--build"])
     theme = os.path.join(HOME, ".local", "bin", "theme")
