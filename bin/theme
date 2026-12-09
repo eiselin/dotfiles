@@ -1404,7 +1404,9 @@ M.themes = %s
 
 M.plugins = {}
 for _, s in ipairs(%s) do
-  table.insert(M.plugins, { s.repo, name = s.name, lazy = true, priority = 1000 })
+  -- build = false: colour schemes need no build step, and some ship a rockspec (oxocarbon) that
+  -- makes lazy.nvim try luarocks, which fails where Lua 5.1 isn't installed
+  table.insert(M.plugins, { s.repo, name = s.name, lazy = true, priority = 1000, build = false })
 end
 
 function M.state()
