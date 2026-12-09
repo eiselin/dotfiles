@@ -250,6 +250,4 @@ ZSH_SHARED_SKIP=(starship mise history)   # sections: path history completion mi
 
 ## Good to know
 
-- Machine-specific settings stay out of the repo. One example is herdr's
-  `layouts.main.sidebar_button`.
 - Never commit `pi/auth.json`. `dot` doesn't track it.
