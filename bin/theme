@@ -161,7 +161,7 @@ family("tokyonight", "tokyonight-night", "tokyonight-day")
 theme("tokyonight-night", "tokyonight", "dark", ("tokyonight", "tokyonight-night"), ["tokyonight_night"],
       "bg=#1a1b26 bg_dark=#16161e bg_hl=#292e42 sel=#283457 surface=#3b4261 comment=#565f89 muted=#a9b1d6 "
       "fg=#c0caf5 red=#f7768e orange=#ff9e64 yellow=#e0af68 green=#9ece6a cyan=#7dcfff blue=#7aa2f7 "
-      "purple=#bb9af7 accent=#7aa2f7 author=#7dcfff",
+      "purple=#bb9af7 accent=#7aa2f7 author=#7dcfff wall=purple,blue silver=0.35",
       "#15161e #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #a9b1d6 "
       "#414868 #ff899d #9fe044 #faba4a #8db0ff #c7a9ff #a4daff #c0caf5",
       _tn_lazygit("#ff9e64", "#27a1b9", "#7aa2f7", "#283457", "#bb9af7", "#e0af68", "#db4b4b", "#c0caf5", "#292e42"),
@@ -169,7 +169,7 @@ theme("tokyonight-night", "tokyonight", "dark", ("tokyonight", "tokyonight-night
 theme("tokyonight-storm", "tokyonight", "dark", ("tokyonight", "tokyonight-storm"), [],
       "bg=#24283b bg_dark=#1f2335 bg_hl=#292e42 sel=#2e3c64 surface=#3b4261 comment=#565f89 muted=#a9b1d6 "
       "fg=#c0caf5 red=#f7768e orange=#ff9e64 yellow=#e0af68 green=#9ece6a cyan=#7dcfff blue=#7aa2f7 "
-      "purple=#bb9af7 accent=#7aa2f7 author=#7dcfff",
+      "purple=#bb9af7 accent=#7aa2f7 author=#7dcfff wall=purple,blue silver=0.35",
       "#1d202f #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #a9b1d6 "
       "#414868 #ff899d #9fe044 #faba4a #8db0ff #c7a9ff #a4daff #c0caf5",
       _tn_lazygit("#ff9e64", "#29a4bd", "#7aa2f7", "#2e3c64", "#bb9af7", "#e0af68", "#db4b4b", "#c0caf5", "#292e42"),
@@ -177,7 +177,7 @@ theme("tokyonight-storm", "tokyonight", "dark", ("tokyonight", "tokyonight-storm
 theme("tokyonight-moon", "tokyonight", "dark", ("tokyonight", "tokyonight-moon"), ["tokyonight_moon"],
       "bg=#222436 bg_dark=#1e2030 bg_hl=#2f334d sel=#2d3f76 surface=#3b4261 comment=#636da6 muted=#828bb8 "
       "fg=#c8d3f5 red=#ff757f orange=#ff966c yellow=#ffc777 green=#c3e88d cyan=#86e1fc blue=#82aaff "
-      "purple=#c099ff accent=#82aaff author=#86e1fc",
+      "purple=#c099ff accent=#82aaff author=#86e1fc wall=purple,blue silver=0.35",
       "#1b1d2b #ff757f #c3e88d #ffc777 #82aaff #c099ff #86e1fc #828bb8 "
       "#444a73 #ff8d94 #c7fb6d #ffd8ab #9ab8ff #caabff #b2ebff #c8d3f5",
       _tn_lazygit("#ff966c", "#589ed7", "#82aaff", "#2d3f76", "#c099ff", "#ffc777", "#c53b53", "#c8d3f5", "#2f334d"),
@@ -185,7 +185,7 @@ theme("tokyonight-moon", "tokyonight", "dark", ("tokyonight", "tokyonight-moon")
 theme("tokyonight-day", "tokyonight", "light", ("tokyonight", "tokyonight-day"), ["tokyonight_day"],
       "bg=#e1e2e7 bg_dark=#d0d5e3 bg_hl=#c4c8da sel=#b7c1e3 surface=#a8aecb comment=#848cb5 muted=#6172b0 "
       "fg=#3760bf red=#f52a65 orange=#b15c00 yellow=#8c6c3e green=#587539 cyan=#007197 blue=#2e7de9 "
-      "purple=#9854f1 accent=#2e7de9 author=#007197",
+      "purple=#9854f1 accent=#2e7de9 author=#007197 wall=purple,blue silver=0.35",
       "#b4b5b9 #f52a65 #587539 #8c6c3e #2e7de9 #9854f1 #007197 #6172b0 "
       "#a1a6c5 #ff4774 #5c8524 #a27629 #358aff #a463ff #007ea8 #3760bf",
       _tn_lazygit("#b15c00", "#4094a3", "#2e7de9", "#b7c1e3", "#9854f1", "#8c6c3e", "#c64343", "#3760bf", "#c4c8da"),
@@ -223,13 +223,13 @@ family("gruvbox", "gruvbox-dark", "gruvbox-light")
 theme("gruvbox-dark", "gruvbox", "dark", ("gruvbox", "gruvbox"), ["gruvbox-dark"],
       "bg=#282828 bg_dark=#1d2021 bg_hl=#3c3836 sel=#504945 surface=#665c54 comment=#928374 muted=#a89984 "
       "fg=#ebdbb2 red=#fb4934 orange=#fe8019 yellow=#fabd2f green=#b8bb26 cyan=#8ec07c blue=#83a598 "
-      "purple=#d3869b accent=#fabd2f author=#83a598 wall=cyan,yellow",
+      "purple=#d3869b accent=#fabd2f author=#83a598 wall=cyan,yellow silver=0.4",
       "#282828 #cc241d #98971a #d79921 #458588 #b16286 #689d6a #a89984 "
       "#928374 #fb4934 #b8bb26 #fabd2f #83a598 #d3869b #8ec07c #ebdbb2")
 theme("gruvbox-light", "gruvbox", "light", ("gruvbox", "gruvbox"), ["gruvbox-light"],
       "bg=#fbf1c7 bg_dark=#f2e5bc bg_hl=#ebdbb2 sel=#d5c4a1 surface=#bdae93 comment=#928374 muted=#7c6f64 "
       "fg=#3c3836 red=#9d0006 orange=#af3a03 yellow=#b57614 green=#79740e cyan=#427b58 blue=#076678 "
-      "purple=#8f3f71 accent=#b57614 author=#076678 wall=cyan,yellow",
+      "purple=#8f3f71 accent=#b57614 author=#076678 wall=cyan,yellow silver=0.4",
       "#fbf1c7 #cc241d #98971a #d79921 #458588 #b16286 #689d6a #7c6f64 "
       "#928374 #9d0006 #79740e #b57614 #076678 #8f3f71 #427b58 #3c3836")
 
@@ -238,19 +238,19 @@ family("rose-pine", "rose-pine", "rose-pine-dawn")
 theme("rose-pine", "rose-pine", "dark", ("rose-pine", "rose-pine-main"), [],
       "bg=#191724 bg_dark=#16141f bg_hl=#26233a sel=#403d52 surface=#524f67 comment=#908caa muted=#908caa "
       "fg=#e0def4 red=#eb6f92 orange=#ebbcba yellow=#f6c177 green=#31748f cyan=#9ccfd8 blue=#9ccfd8 "
-      "purple=#c4a7e7 accent=#ebbcba author=#c4a7e7",
+      "purple=#c4a7e7 accent=#ebbcba author=#c4a7e7 wall=purple,cyan silver=0.35",
       "#26233a #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4 "
       "#6e6a86 #eb6f92 #31748f #f6c177 #9ccfd8 #c4a7e7 #ebbcba #e0def4")
 theme("rose-pine-moon", "rose-pine", "dark", ("rose-pine", "rose-pine-moon"), [],
       "bg=#232136 bg_dark=#1f1d30 bg_hl=#393552 sel=#44415a surface=#56526e comment=#908caa muted=#908caa "
       "fg=#e0def4 red=#eb6f92 orange=#ea9a97 yellow=#f6c177 green=#3e8fb0 cyan=#9ccfd8 blue=#9ccfd8 "
-      "purple=#c4a7e7 accent=#ea9a97 author=#c4a7e7",
+      "purple=#c4a7e7 accent=#ea9a97 author=#c4a7e7 wall=purple,cyan silver=0.35",
       "#393552 #eb6f92 #3e8fb0 #f6c177 #9ccfd8 #c4a7e7 #ea9a97 #e0def4 "
       "#6e6a86 #eb6f92 #3e8fb0 #f6c177 #9ccfd8 #c4a7e7 #ea9a97 #e0def4")
 theme("rose-pine-dawn", "rose-pine", "light", ("rose-pine", "rose-pine-dawn"), [],
       "bg=#faf4ed bg_dark=#f4ede8 bg_hl=#f2e9e1 sel=#dfdad9 surface=#cecacd comment=#797593 muted=#797593 "
       "fg=#464261 red=#b4637a orange=#d7827e yellow=#ea9d34 green=#286983 cyan=#56949f blue=#56949f "
-      "purple=#907aa9 accent=#d7827e author=#907aa9",
+      "purple=#907aa9 accent=#d7827e author=#907aa9 wall=purple,cyan silver=0.35",
       "#f2e9e1 #b4637a #286983 #ea9d34 #56949f #907aa9 #d7827e #464261 "
       "#9893a5 #b4637a #286983 #ea9d34 #56949f #907aa9 #d7827e #464261")
 
@@ -259,13 +259,13 @@ family("everforest", "everforest-dark", "everforest-light")
 theme("everforest-dark", "everforest", "dark", ("everforest", "everforest"), [],
       "bg=#2d353b bg_dark=#232a2e bg_hl=#343f44 sel=#475258 surface=#4f585e comment=#859289 muted=#9da9a0 "
       "fg=#d3c6aa red=#e67e80 orange=#e69875 yellow=#dbbc7f green=#a7c080 cyan=#83c092 blue=#7fbbb3 "
-      "purple=#d699b6 accent=#a7c080 author=#7fbbb3 wall=cyan,green",
+      "purple=#d699b6 accent=#a7c080 author=#7fbbb3 wall=cyan,green silver=0.35",
       "#475258 #e67e80 #a7c080 #dbbc7f #7fbbb3 #d699b6 #83c092 #d3c6aa "
       "#475258 #e67e80 #a7c080 #dbbc7f #7fbbb3 #d699b6 #83c092 #d3c6aa")
 theme("everforest-light", "everforest", "light", ("everforest", "everforest"), [],
       "bg=#fdf6e3 bg_dark=#efebd4 bg_hl=#f4f0d9 sel=#e6e2cc surface=#bdc3af comment=#939f91 muted=#829181 "
       "fg=#5c6a72 red=#f85552 orange=#f57d26 yellow=#dfa000 green=#8da101 cyan=#35a77c blue=#3a94c5 "
-      "purple=#df69ba accent=#8da101 author=#3a94c5 wall=cyan,cyan",
+      "purple=#df69ba accent=#8da101 author=#3a94c5 wall=cyan,cyan silver=0.35",
       "#5c6a72 #f85552 #8da101 #dfa000 #3a94c5 #df69ba #35a77c #e6e2cc "
       "#5c6a72 #f85552 #8da101 #dfa000 #3a94c5 #df69ba #35a77c #e6e2cc")
 
@@ -276,19 +276,19 @@ theme("ayu-dark", "ayu", "dark", ("ayu", "ayu-dark"), [],
       "fg=#bfbdb6 red=#f07178 orange=#ff8f40 yellow=#ffb454 green=#aad94c cyan=#95e6cb blue=#59c2ff "
       # row: ayu's line highlight (#131721) is nearly invisible on #0b0e14 as the selected
       # row in lazygit/yazi, so use ayu's selection colour there.
-      "purple=#d2a6ff accent=#e6b450 author=#39bae6 row=#1b3a5b",
+      "purple=#d2a6ff accent=#e6b450 author=#39bae6 row=#1b3a5b wall=cyan,accent silver=0.45",
       "#0b0e14 #f07178 #aad94c #e6b450 #39bae6 #d2a6ff #95e6cb #bfbdb6 "
       "#565b66 #d95757 #aad94c #e6b450 #39bae6 #d2a6ff #95e6cb #636a72")
 theme("ayu-mirage", "ayu", "dark", ("ayu", "ayu-mirage"), [],
       "bg=#1f2430 bg_dark=#1c212b bg_hl=#2a303c sel=#274364 surface=#444a55 comment=#6c7a8b muted=#9a9a95 "
       "fg=#cccac2 red=#f28779 orange=#ffad66 yellow=#ffd173 green=#d5ff80 cyan=#95e6cb blue=#73d0ff "
-      "purple=#dfbfff accent=#ffcc66 author=#5ccfe6",
+      "purple=#dfbfff accent=#ffcc66 author=#5ccfe6 wall=cyan,accent silver=0.45",
       "#1f2430 #f28779 #d5ff80 #ffcc66 #5ccfe6 #dfbfff #95e6cb #cccac2 "
       "#707a8c #ff6666 #d5ff80 #ffcc66 #5ccfe6 #dfbfff #95e6cb #6c7a8b")
 theme("ayu-light", "ayu", "light", ("ayu", "ayu-light"), [],
       "bg=#f8f9fa bg_dark=#f0f1f2 bg_hl=#e7eaed sel=#d3e1f5 surface=#cccfd3 comment=#abadb1 muted=#8a9199 "
       "fg=#5c6166 red=#f07171 orange=#fa8d3e yellow=#f2ae49 green=#86b300 cyan=#4cbf99 blue=#399ee6 "
-      "purple=#a37acc accent=#ffaa33 author=#55b4d4",
+      "purple=#a37acc accent=#ffaa33 author=#55b4d4 wall=cyan,accent silver=0.45",
       "#f8f9fa #f07171 #86b300 #ffaa33 #55b4d4 #a37acc #4cbf99 #5c6166 "
       "#8a9199 #e65050 #86b300 #ffaa33 #55b4d4 #a37acc #4cbf99 #abadb1")
 
@@ -297,13 +297,13 @@ family("github", "github-dark", "github-light")
 theme("github-dark", "github", "dark", ("github", "github_dark_default"), [],
       "bg=#0d1117 bg_dark=#010409 bg_hl=#161b22 sel=#1f3b5c surface=#30363d comment=#8b949e muted=#8b949e "
       "fg=#e6edf3 red=#ff7b72 orange=#ffa657 yellow=#d29922 green=#3fb950 cyan=#39c5cf blue=#58a6ff "
-      "purple=#bc8cff accent=#58a6ff author=#d2a8ff",
+      "purple=#bc8cff accent=#58a6ff author=#d2a8ff wall=blue,purple silver=0.45",
       "#484f58 #ff7b72 #3fb950 #d29922 #58a6ff #bc8cff #39c5cf #b1bac4 "
       "#6e7681 #ffa198 #56d364 #e3b341 #79c0ff #d2a8ff #56d4dd #ffffff")
 theme("github-light", "github", "light", ("github", "github_light_default"), ["GitHub"],
       "bg=#ffffff bg_dark=#f6f8fa bg_hl=#eaeef2 sel=#c8e1ff surface=#d0d7de comment=#6e7781 muted=#57606a "
       "fg=#1f2328 red=#cf222e orange=#bc4c00 yellow=#9a6700 green=#1a7f37 cyan=#1b7c83 blue=#0969da "
-      "purple=#8250df accent=#0969da author=#8250df",
+      "purple=#8250df accent=#0969da author=#8250df wall=blue,purple silver=0.45",
       "#24292f #cf222e #116329 #4d2d00 #0969da #8250df #1b7c83 #6e7781 "
       "#57606a #a40e26 #1a7f37 #633c01 #218bff #a475f9 #3192aa #8c959f")
 
@@ -312,13 +312,13 @@ family("onedark", "onedark", "onelight")
 theme("onedark", "onedark", "dark", ("onedarkpro", "onedark"), ["OneHalfDark"],
       "bg=#282c34 bg_dark=#21252b bg_hl=#2c313a sel=#3e4451 surface=#4b5263 comment=#5c6370 muted=#828997 "
       "fg=#abb2bf red=#e06c75 orange=#d19a66 yellow=#e5c07b green=#98c379 cyan=#56b6c2 blue=#61afef "
-      "purple=#c678dd accent=#61afef author=#c678dd",
+      "purple=#c678dd accent=#61afef author=#c678dd wall=cyan,blue silver=0.35",
       "#454c59 #e06c75 #98c379 #e5c07b #61afef #c678dd #56b6c2 #abb2bf "
       "#767676 #e06c75 #98c379 #e5c07b #61afef #c678dd #56b6c2 #abb2bf")
 theme("onelight", "onedark", "light", ("onedarkpro", "onelight"), ["OneHalfLight"],
       "bg=#fafafa bg_dark=#f0f0f0 bg_hl=#e5e5e6 sel=#d4d4d6 surface=#c2c2c3 comment=#a0a1a7 muted=#696c77 "
       "fg=#383a42 red=#e45649 orange=#986801 yellow=#c18401 green=#50a14f cyan=#0184bc blue=#4078f2 "
-      "purple=#a626a4 accent=#4078f2 author=#a626a4",
+      "purple=#a626a4 accent=#4078f2 author=#a626a4 wall=cyan,blue silver=0.35",
       "#383a42 #e45649 #50a14f #c18401 #4078f2 #a626a4 #0184bc #a0a1a7 "
       "#696c77 #e45649 #50a14f #c18401 #4078f2 #a626a4 #0184bc #fafafa")
 
@@ -327,13 +327,13 @@ family("solarized", "solarized-dark", "solarized-light")
 theme("solarized-dark", "solarized", "dark", ("solarized", "solarized"), ["Solarized (dark)"],
       "bg=#002b36 bg_dark=#00212b bg_hl=#073642 sel=#274642 surface=#586e75 comment=#586e75 muted=#657b83 "
       "fg=#839496 red=#dc322f orange=#cb4b16 yellow=#b58900 green=#859900 cyan=#2aa198 blue=#268bd2 "
-      "purple=#6c71c4 accent=#268bd2 author=#d33682",
+      "purple=#6c71c4 accent=#268bd2 author=#d33682 wall=cyan,blue silver=0.35",
       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
       "#586e75 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
 theme("solarized-light", "solarized", "light", ("solarized", "solarized"), ["Solarized (light)"],
       "bg=#fdf6e3 bg_dark=#eee8d5 bg_hl=#e6dfcb sel=#d9d2c2 surface=#93a1a1 comment=#93a1a1 muted=#839496 "
       "fg=#657b83 red=#dc322f orange=#cb4b16 yellow=#b58900 green=#859900 cyan=#2aa198 blue=#268bd2 "
-      "purple=#6c71c4 accent=#268bd2 author=#d33682",
+      "purple=#6c71c4 accent=#268bd2 author=#d33682 wall=cyan,blue silver=0.35",
       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
       "#657b83 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
 
@@ -342,13 +342,13 @@ family("night-owl", "night-owl", "light-owl")
 theme("night-owl", "night-owl", "dark", ("night-owl", "night-owl"), [],
       "bg=#011627 bg_dark=#010e1a bg_hl=#0b2942 sel=#1d3b53 surface=#234d70 comment=#637777 muted=#7e97ac "
       "fg=#d6deeb red=#ef5350 orange=#f78c6c yellow=#ecc48d green=#addb67 cyan=#7fdbca blue=#82aaff "
-      "purple=#c792ea accent=#82aaff author=#c792ea",
+      "purple=#c792ea accent=#82aaff author=#c792ea wall=cyan,purple silver=0.35",
       "#011627 #ef5350 #22da6e #c5e478 #82aaff #c792ea #21c7a8 #ffffff "
       "#575656 #ef5350 #22da6e #ffeb95 #82aaff #c792ea #7fdbca #ffffff")
 theme("light-owl", "night-owl", "light", None, [],
       "bg=#fbfbfb bg_dark=#f0f0f0 bg_hl=#f0f0f0 sel=#e0e0e0 surface=#c9cdd2 comment=#989fb1 muted=#697098 "
       "fg=#403f53 red=#de3d3b orange=#c96765 yellow=#daaa01 green=#08916a cyan=#0c969b blue=#4876d6 "
-      "purple=#994cc3 accent=#4876d6 author=#994cc3",
+      "purple=#994cc3 accent=#4876d6 author=#994cc3 wall=cyan,purple silver=0.35",
       "#403f53 #de3d3b #08916a #e0af02 #288ed7 #d6438a #2aa298 #93a1a1 "
       "#403f53 #de3d3b #08916a #daaa01 #288ed7 #d6438a #2aa298 #93a1a1")
 
@@ -382,19 +382,19 @@ family("monokai", "monokai", "monokai-pro-light")
 theme("monokai", "monokai", "dark", ("monokai-pro", "monokai-pro-classic"), ["Monokai Extended"],
       "bg=#272822 bg_dark=#1d1e19 bg_hl=#32332c sel=#3e3f38 surface=#57584f comment=#6e7066 muted=#919288 "
       "fg=#fdfff1 red=#f92672 orange=#fd971f yellow=#e6db74 green=#a6e22e cyan=#66d9ef blue=#66d9ef "
-      "purple=#ae81ff accent=#a6e22e author=#ae81ff focus=#e6db74",
+      "purple=#ae81ff accent=#a6e22e author=#ae81ff focus=#e6db74 wall=purple,cyan silver=0.45",
       "#1d1e19 #f92672 #a6e22e #e6db74 #fd971f #ae81ff #66d9ef #fdfff1 "
       "#6e7066 #f92672 #a6e22e #e6db74 #fd971f #ae81ff #66d9ef #fdfff1")
 theme("monokai-pro", "monokai", "dark", ("monokai-pro", "monokai-pro"), [],
       "bg=#2d2a2e bg_dark=#221f22 bg_hl=#373538 sel=#434144 surface=#5b595c comment=#727072 muted=#939293 "
       "fg=#fcfcfa red=#ff6188 orange=#fc9867 yellow=#ffd866 green=#a9dc76 cyan=#78dce8 blue=#78dce8 "
-      "purple=#ab9df2 accent=#ffd866 author=#ab9df2",
+      "purple=#ab9df2 accent=#ffd866 author=#ab9df2 wall=purple,cyan silver=0.45",
       "#221f22 #ff6188 #a9dc76 #ffd866 #fc9867 #ab9df2 #78dce8 #fcfcfa "
       "#727072 #ff6188 #a9dc76 #ffd866 #fc9867 #ab9df2 #78dce8 #fcfcfa")
 theme("monokai-pro-light", "monokai", "light", ("monokai-pro", "monokai-pro-light"), [],
       "bg=#faf4f2 bg_dark=#ede7e5 bg_hl=#f0eae8 sel=#e5dfde surface=#bfb9ba comment=#a59fa0 muted=#706b6e "
       "fg=#29242a red=#e14775 orange=#e16032 yellow=#cc7a0a green=#269d69 cyan=#1c8ca8 blue=#1c8ca8 "
-      "purple=#7058be accent=#cc7a0a author=#7058be",
+      "purple=#7058be accent=#cc7a0a author=#7058be wall=purple,cyan silver=0.45",
       "#29242a #e14775 #269d69 #cc7a0a #e16032 #7058be #1c8ca8 #d3cdcc "
       "#706b6e #e14775 #269d69 #cc7a0a #e16032 #7058be #1c8ca8 #ede7e5")
 
@@ -403,19 +403,19 @@ family("kanagawa", "kanagawa-wave", "kanagawa-lotus")
 theme("kanagawa-wave", "kanagawa", "dark", ("kanagawa", "kanagawa-wave"), [],
       "bg=#1f1f28 bg_dark=#16161d bg_hl=#2a2a37 sel=#223249 surface=#54546d comment=#727169 muted=#c8c093 "
       "fg=#dcd7ba red=#e46876 orange=#ffa066 yellow=#e6c384 green=#98bb6c cyan=#7aa89f blue=#7e9cd8 "
-      "purple=#957fb8 accent=#7e9cd8 author=#d27e99",
+      "purple=#957fb8 accent=#7e9cd8 author=#d27e99 wall=cyan,blue silver=0.35",
       "#090618 #c34043 #76946a #c0a36e #7e9cd8 #957fb8 #6a9589 #c8c093 "
       "#727169 #e82424 #98bb6c #e6c384 #7fb4ca #938aa9 #7aa89f #dcd7ba")
 theme("kanagawa-dragon", "kanagawa", "dark", ("kanagawa", "kanagawa-dragon"), [],
       "bg=#181616 bg_dark=#12120f bg_hl=#282727 sel=#223249 surface=#625e5a comment=#737c73 muted=#a6a69c "
       "fg=#c5c9c5 red=#c4746e orange=#b6927b yellow=#c4b28a green=#87a987 cyan=#8ea4a2 blue=#8ba4b0 "
-      "purple=#8992a7 accent=#8ba4b0 author=#a292a3",
+      "purple=#8992a7 accent=#8ba4b0 author=#a292a3 wall=cyan,blue silver=0.45",
       "#0d0c0c #c4746e #8a9a7b #c4b28a #8ba4b0 #a292a3 #8ea4a2 #c8c093 "
       "#a6a69c #e46876 #87a987 #e6c384 #7fb4ca #938aa9 #7aa89f #c5c9c5")
 theme("kanagawa-lotus", "kanagawa", "light", ("kanagawa", "kanagawa-lotus"), [],
       "bg=#f2ecbc bg_dark=#e5ddb0 bg_hl=#e7dba0 sel=#c9cbd1 surface=#c7bf96 comment=#8a8980 muted=#716e61 "
       "fg=#545464 red=#c84053 orange=#cc6d00 yellow=#77713f green=#6f894e cyan=#597b75 blue=#4d699b "
-      "purple=#624c83 accent=#4d699b author=#b35b79",
+      "purple=#624c83 accent=#4d699b author=#b35b79 wall=cyan,blue silver=0.35",
       "#1f1f28 #c84053 #6f894e #77713f #4d699b #b35b79 #597b75 #545464 "
       "#8a8980 #d7474b #6e915f #836f4a #6693bf #624c83 #5e857a #43436c")
 
@@ -425,13 +425,13 @@ family("flexoki", "flexoki-dark", "flexoki-light")
 theme("flexoki-dark", "flexoki", "dark", ("flexoki", "flexoki-dark"), [],
       "bg=#100f0f bg_dark=#1c1b1a bg_hl=#282726 sel=#403e3c surface=#403e3c comment=#575653 muted=#878580 "
       "fg=#cecdc3 red=#d14d41 orange=#da702c yellow=#d0a215 green=#879a39 cyan=#3aa99f blue=#4385be "
-      "purple=#8b7ec8 accent=#4385be author=#ce5d97 wall=cyan,orange",
+      "purple=#8b7ec8 accent=#4385be author=#ce5d97 wall=cyan,orange silver=0.45",
       "#100f0f #af3029 #66800b #ad8301 #205ea6 #a02f6f #24837b #878580 "
       "#6f6e69 #d14d41 #879a39 #d0a215 #4385be #ce5d97 #3aa99f #cecdc3")
 theme("flexoki-light", "flexoki", "light", ("flexoki", "flexoki-light"), [],
       "bg=#fffcf0 bg_dark=#f2f0e5 bg_hl=#e6e4d9 sel=#cecdc3 surface=#cecdc3 comment=#b7b5ac muted=#6f6e69 "
       "fg=#100f0f red=#af3029 orange=#bc5215 yellow=#ad8301 green=#66800b cyan=#24837b blue=#205ea6 "
-      "purple=#5e409d accent=#205ea6 author=#a02f6f wall=orange,orange",
+      "purple=#5e409d accent=#205ea6 author=#a02f6f wall=orange,orange silver=0.45",
       "#100f0f #d14d41 #879a39 #d0a215 #4385be #ce5d97 #3aa99f #fffcf0 "
       "#6f6e69 #af3029 #66800b #ad8301 #205ea6 #a02f6f #24837b #f2f0e5")
 
@@ -440,43 +440,43 @@ family("nightfox", "nightfox", "dayfox")
 theme("nightfox", "nightfox", "dark", ("nightfox", "nightfox"), [],
       "bg=#192330 bg_dark=#131a24 bg_hl=#29394f sel=#2b3b51 surface=#39506d comment=#738091 muted=#aeafb0 "
       "fg=#cdcecf red=#c94f6d orange=#f4a261 yellow=#dbc074 green=#81b29a cyan=#63cdcf blue=#719cd6 "
-      "purple=#9d79d6 accent=#719cd6 author=#d67ad2",
+      "purple=#9d79d6 accent=#719cd6 author=#d67ad2 wall=cyan,blue silver=0.35",
       "#393b44 #c94f6d #81b29a #dbc074 #719cd6 #9d79d6 #63cdcf #dfdfe0 "
       "#575860 #d16983 #8ebaa4 #e0c989 #86abdc #baa1e2 #7ad5d6 #e4e4e5")
 theme("carbonfox", "nightfox", "dark", ("nightfox", "carbonfox"), [],
       "bg=#161616 bg_dark=#0c0c0c bg_hl=#353535 sel=#2a2a2a surface=#535353 comment=#6e6f70 muted=#b6b8bb "
       "fg=#f2f4f8 red=#ee5396 orange=#3ddbd9 yellow=#08bdba green=#25be6a cyan=#33b1ff blue=#78a9ff "
-      "purple=#be95ff accent=#78a9ff author=#ff7eb6 wall=blue,blue",
+      "purple=#be95ff accent=#78a9ff author=#ff7eb6 wall=blue,blue silver=0.45",
       "#282828 #ee5396 #25be6a #08bdba #78a9ff #be95ff #33b1ff #dfdfe0 "
       "#484848 #f16da6 #46c880 #2dc7c4 #8cb6ff #c8a5ff #52bdff #e4e4e5")
 theme("nordfox", "nightfox", "dark", ("nightfox", "nordfox"), [],
       "bg=#2e3440 bg_dark=#232831 bg_hl=#444c5e sel=#3e4a5b surface=#5a657d comment=#60728a muted=#abb1bb "
       "fg=#cdcecf red=#bf616a orange=#c9826b yellow=#ebcb8b green=#a3be8c cyan=#88c0d0 blue=#81a1c1 "
-      "purple=#b48ead accent=#81a1c1 author=#bf88bc wall=cyan,blue",
+      "purple=#b48ead accent=#81a1c1 author=#bf88bc wall=cyan,blue silver=0.35",
       "#3b4252 #bf616a #a3be8c #ebcb8b #81a1c1 #b48ead #88c0d0 #e5e9f0 "
       "#465780 #d06f79 #b1d196 #f0d399 #8cafd2 #c895bf #93ccdc #e7ecf4")
 theme("terafox", "nightfox", "dark", ("nightfox", "terafox"), [],
       "bg=#152528 bg_dark=#0f1c1e bg_hl=#254147 sel=#293e40 surface=#2d4f56 comment=#6d7f8b muted=#cbd9d8 "
       "fg=#e6eaea red=#e85c51 orange=#ff8349 yellow=#fda47f green=#7aa4a1 cyan=#a1cdd8 blue=#5a93aa "
-      "purple=#ad5c7c accent=#5a93aa author=#cb7985 wall=cyan,yellow",
+      "purple=#ad5c7c accent=#5a93aa author=#cb7985 wall=cyan,yellow silver=0.35",
       "#2f3239 #e85c51 #7aa4a1 #fda47f #5a93aa #ad5c7c #a1cdd8 #ebebeb "
       "#4e5157 #eb746b #8eb2af #fdb292 #73a3b7 #b97490 #afd4de #eeeeee")
 theme("duskfox", "nightfox", "dark", ("nightfox", "duskfox"), [],
       "bg=#232136 bg_dark=#191726 bg_hl=#373354 sel=#433c59 surface=#4b4673 comment=#817c9c muted=#cdcbe0 "
       "fg=#e0def4 red=#eb6f92 orange=#ea9a97 yellow=#f6c177 green=#a3be8c cyan=#9ccfd8 blue=#569fba "
-      "purple=#c4a7e7 accent=#569fba author=#eb98c3 wall=cyan,yellow",
+      "purple=#c4a7e7 accent=#569fba author=#eb98c3 wall=cyan,yellow silver=0.35",
       "#393552 #eb6f92 #a3be8c #f6c177 #569fba #c4a7e7 #9ccfd8 #e0def4 "
       "#47407d #f083a2 #b1d196 #f9cb8c #65b1cd #ccb1ed #a6dae3 #e2e0f7")
 theme("dayfox", "nightfox", "light", ("nightfox", "dayfox"), [],
       "bg=#f6f2ee bg_dark=#e4dcd4 bg_hl=#d3c7bb sel=#e7d2be surface=#aab0ad comment=#837a72 muted=#643f61 "
       "fg=#3d2b5a red=#a5222f orange=#955f61 yellow=#ac5402 green=#396847 cyan=#287980 blue=#2848a9 "
-      "purple=#6e33ce accent=#2848a9 author=#a440b5 wall=cyan,cyan",
+      "purple=#6e33ce accent=#2848a9 author=#a440b5 wall=cyan,cyan silver=0.35",
       "#352c24 #a5222f #396847 #ac5402 #2848a9 #6e33ce #287980 #f2e9e1 "
       "#534c45 #b3434e #577f63 #b86e28 #4863b6 #8452d5 #488d93 #f4ece6")
 theme("dawnfox", "nightfox", "light", ("nightfox", "dawnfox"), [],
       "bg=#faf4ed bg_dark=#ebe5df bg_hl=#ebdfe4 sel=#d0d8d8 surface=#bdbfc9 comment=#9893a5 muted=#625c87 "
       "fg=#575279 red=#b4637a orange=#d7827e yellow=#ea9d34 green=#618774 cyan=#56949f blue=#286983 "
-      "purple=#907aa9 accent=#286983 author=#d685af wall=cyan,cyan",
+      "purple=#907aa9 accent=#286983 author=#d685af wall=cyan,cyan silver=0.35",
       "#575279 #b4637a #618774 #ea9d34 #286983 #907aa9 #56949f #e5e9f0 "
       "#5f5695 #c26d85 #629f81 #eea846 #2d81a3 #9a80b9 #5ca7b4 #e6ebf3")
 
@@ -485,13 +485,13 @@ family("dracula", "dracula", "alucard")
 theme("dracula", "dracula", "dark", ("dracula", "dracula"), ["Dracula"],
       "bg=#282a36 bg_dark=#21222c bg_hl=#424450 sel=#44475a surface=#6272a4 comment=#6272a4 muted=#bfbfbf "
       "fg=#f8f8f2 red=#ff5555 orange=#ffb86c yellow=#f1fa8c green=#50fa7b cyan=#8be9fd blue=#bd93f9 "
-      "purple=#ff79c6 accent=#bd93f9 author=#ff79c6 wall=blue,cyan",
+      "purple=#ff79c6 accent=#bd93f9 author=#ff79c6 wall=blue,cyan silver=0.35",
       "#21222c #ff5555 #50fa7b #f1fa8c #bd93f9 #ff79c6 #8be9fd #f8f8f2 "
       "#6272a4 #ff6e6e #69ff94 #ffffa5 #d6acff #ff92df #a4ffff #ffffff")
 theme("alucard", "dracula", "light", ("dracula", "alucard"), [],
       "bg=#fffbeb bg_dark=#ece9df bg_hl=#dcdeef sel=#cfcfde surface=#bcbab3 comment=#6c664b muted=#6c664b "
       "fg=#1f1f1f red=#cb3a2a orange=#a34d14 yellow=#846e15 green=#14710a cyan=#036a96 blue=#644ac9 "
-      "purple=#a3144d accent=#644ac9 author=#a3144d wall=blue,cyan",
+      "purple=#a3144d accent=#644ac9 author=#a3144d wall=blue,cyan silver=0.35",
       "#fffbeb #cb3a2a #14710a #846e15 #644ac9 #a3144d #036a96 #1f1f1f "
       "#6c664b #d74c3d #198d0c #9e841a #7862d0 #bf185a #047fb4 #2c2b31")
 
@@ -500,13 +500,13 @@ family("gruvbox-material", "gruvbox-material-dark", "gruvbox-material-light")
 theme("gruvbox-material-dark", "gruvbox-material", "dark", ("gruvbox-material", "gruvbox-material"), [],
       "bg=#282828 bg_dark=#1b1b1b bg_hl=#32302f sel=#45403d surface=#5a524c comment=#928374 muted=#a89984 "
       "fg=#d4be98 red=#ea6962 orange=#e78a4e yellow=#d8a657 green=#a9b665 cyan=#89b482 blue=#7daea3 "
-      "purple=#d3869b accent=#d8a657 author=#7daea3 wall=cyan,yellow",
+      "purple=#d3869b accent=#d8a657 author=#7daea3 wall=cyan,yellow silver=0.4",
       "#5a524c #ea6962 #a9b665 #d8a657 #7daea3 #d3869b #89b482 #d4be98 "
       "#5a524c #ea6962 #a9b665 #d8a657 #7daea3 #d3869b #89b482 #d4be98")
 theme("gruvbox-material-light", "gruvbox-material", "light", ("gruvbox-material", "gruvbox-material"), [],
       "bg=#fbf1c7 bg_dark=#f2e5bc bg_hl=#f4e8be sel=#e5d5ad surface=#ddccab comment=#928374 muted=#7c6f64 "
       "fg=#654735 red=#c14a4a orange=#c35e0a yellow=#b47109 green=#6c782e cyan=#4c7a5d blue=#45707a "
-      "purple=#945e80 accent=#b47109 author=#45707a wall=cyan,yellow",
+      "purple=#945e80 accent=#b47109 author=#45707a wall=cyan,yellow silver=0.4",
       "#654735 #c14a4a #6c782e #b47109 #45707a #945e80 #4c7a5d #ddccab "
       "#654735 #c14a4a #6c782e #b47109 #45707a #945e80 #4c7a5d #ddccab")
 
@@ -515,13 +515,13 @@ family("modus", "modus-vivendi", "modus-operandi")
 theme("modus-vivendi", "modus", "dark", ("modus", "modus_vivendi"), [],
       "bg=#000000 bg_dark=#1e1e1e bg_hl=#2f3849 sel=#5a5a5a surface=#646464 comment=#989898 muted=#989898 "
       "fg=#ffffff red=#ff5f59 orange=#fec43f yellow=#d0bc00 green=#44bc44 cyan=#00d3d0 blue=#2fafff "
-      "purple=#b6a0ff accent=#79a8ff author=#feacd0",
+      "purple=#b6a0ff accent=#79a8ff author=#feacd0 wall=blue,cyan silver=0.45",
       "#000000 #ff5f59 #44bc44 #d0bc00 #2fafff #feacd0 #00d3d0 #ffffff "
       "#1e1e1e #ff5f5f #44df44 #efef00 #338fff #ff66ff #00eff0 #989898")
 theme("modus-operandi", "modus", "light", ("modus", "modus_operandi"), [],
       "bg=#ffffff bg_dark=#f2f2f2 bg_hl=#dae5ec sel=#bdbdbd surface=#9f9f9f comment=#595959 muted=#595959 "
       "fg=#000000 red=#a60000 orange=#884900 yellow=#6f5500 green=#006800 cyan=#005e8b blue=#0031a9 "
-      "purple=#531ab6 accent=#3548cf author=#721045",
+      "purple=#531ab6 accent=#3548cf author=#721045 wall=blue,cyan silver=0.45",
       "#ffffff #a60000 #006800 #6f5500 #0031a9 #721045 #005e8b #000000 "
       "#f2f2f2 #d00000 #008900 #808000 #0000ff #dd22dd #008899 #595959")
 
@@ -531,11 +531,11 @@ family("oxocarbon", "oxocarbon-dark", "oxocarbon-light")
 theme("oxocarbon-dark", "oxocarbon", "dark", ("oxocarbon", "oxocarbon"), [],
       "bg=#161616 bg_dark=#131313 bg_hl=#262626 sel=#393939 surface=#525252 comment=#6f6f6f muted=#adadad "
       "fg=#d0d0d0 red=#ee5396 orange=#ff832b yellow=#f1c21b green=#42be65 cyan=#3ddbd9 blue=#78a9ff "
-      "purple=#be95ff accent=#78a9ff author=#ff7eb6 wall=blue,cyan")
+      "purple=#be95ff accent=#78a9ff author=#ff7eb6 wall=blue,cyan silver=0.45")
 theme("oxocarbon-light", "oxocarbon", "light", ("oxocarbon", "oxocarbon"), [],
       "bg=#ffffff bg_dark=#f0f0f0 bg_hl=#f0f0f0 sel=#d5d5d5 surface=#c6c6c6 comment=#90a4ae muted=#525252 "
       "fg=#37474f red=#da1e28 orange=#ff6f00 yellow=#8e6a00 green=#198038 cyan=#007d79 blue=#0f62fe "
-      "purple=#673ab7 accent=#0f62fe author=#ee5396 wall=blue,cyan")
+      "purple=#673ab7 accent=#0f62fe author=#ee5396 wall=blue,cyan silver=0.45")
 
 # --- Matte Black (Omarchy's theme: terminal colours from omarchy themes/matte-black/colors.toml,
 # green (diffs, success) from tahayvr/matteblack.nvim's DiffAdd; blue/cyan/purple follow Omarchy's
