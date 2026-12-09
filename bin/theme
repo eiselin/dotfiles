@@ -2004,7 +2004,7 @@ WALL_MODES = ("dark", "light")
 # A hint of silver: every surface is blended this far towards a cool neutral grey of the same
 # brightness (hue, saturation), so the theme's colour reads through a silver sheen.
 WALL_SILVER = (0.65, (215 / 360.0, 0.06))
-WALL_BRIGHTNESS = 1.12  # scales every luminance in WALL_CURVES
+WALL_BRIGHTNESS = 1.20  # scales every luminance in WALL_CURVES
 # Film halation: bright light bleeds a faint red-orange rim around the sun glow, per band (alpha).
 WALL_HALATION_COLOR = "#ff8a2a"  # orange: a redder rim reads pink over the silver
 WALL_HALATION = {"twilight": 0.015, "on the horizon": 0.03, "golden hour": 0.03, "low sun": 0.015}
@@ -2195,6 +2195,10 @@ def show_wallpaper(path, force=False):
 def follow_appearance():
     """macOS switched dark/light: show the matching wallpaper (render it first if it is missing)."""
     st = load_state()
+    try:
+        write_suggest(THEMES[st["dark"]], THEMES[st["light"]])  # zsh suggestions follow the mode too
+    except Exception:
+        pass
     if not st.get("wallpaper", True) or sys.platform != "darwin" or not claim("wallpaper-mode"):
         return
     try:
@@ -2550,6 +2554,14 @@ _theme() {
 }
 compdef _theme theme
 
+# zsh-autosuggestions in the theme's own grey (refreshed every prompt: follows theme and dark/light)
+_theme_suggest() {
+  local f=$HOME/.cache/theme-switcher/zsh-suggest
+  [[ -r $f ]] && ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=$(<$f)"
+}
+autoload -Uz add-zsh-hook && add-zsh-hook precmd _theme_suggest
+_theme_suggest
+
 # yazi that restarts in the same folder when `theme` switches (yazi can't reload a theme)
 unalias y 2>/dev/null
 # Every start gets a fresh client id, so a message meant for the previous run can't reach the new one.
@@ -2574,6 +2586,33 @@ function y {
   rm -f -- $tmp
 }
 ''' % (fams, dark, light)
+
+
+SUGGEST_FILE = os.path.join(CACHE_DIR, "zsh-suggest")  # zsh-autosuggestions colour for the current mode
+
+
+def suggest_color(p):
+    """Grey-out for zsh-autosuggestions: clearly dimmer than typed text yet readable (about 2:1 on the
+    background). Terminal bright black, the plugin's default, is the text colour itself in some themes."""
+    fg, bg = p["fg"], p["bg"]
+    target = min(2.0, _contrast(fg, bg) / 2.6)
+    c = p["comment"]
+    if target * 0.85 <= _contrast(c, bg) <= target * 1.12 and _contrast(fg, c) >= 1.8:
+        return c  # the theme's own comment colour fits
+    for i in range(0, 101):
+        c = mix(fg, bg, 1 - i / 100.0)
+        if _contrast(c, bg) <= target:
+            return c
+    return c
+
+
+def write_suggest(dark, light):
+    t = dark if current_mode() == "dark" else light
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    c = suggest_color(t["p"])
+    if not os.path.exists(SUGGEST_FILE) or read(SUGGEST_FILE) != c:
+        with open(SUGGEST_FILE, "w") as f:
+            f.write(c)
 
 
 def write_shell_init():
@@ -2612,6 +2651,7 @@ def apply(state):
     write_json(STATE_FILE, state, "state")  # running nvims reload on this
     try:
         write_shell_init()
+        write_suggest(dark, light)
     except Exception as e:
         WARNINGS.append("shell init: %s" % e)
     zshrc = os.path.join(HOME, ".zshrc")
