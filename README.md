@@ -86,6 +86,10 @@ and logins, and anything else not in the table.
 It knows which side changed because it remembers each file as it was at the last sync or apply,
 in `~/.local/state/dot/base.json`.
 
+Paths follow the apps: when `$XDG_CONFIG_HOME` is set, configs under `~/.config/` in the tables
+below go there instead (and yazi's to `$YAZI_CONFIG_HOME` if set), just as the apps themselves
+look there. Only `zsh/shared.zsh` and `starship-simple.toml` always stay in `~/.config/`.
+
 ---
 
 ## Everyday use

@@ -46,9 +46,11 @@ BASE_FILE = os.path.join(STATE_DIR, "base.json")
 BACKUPS = os.path.join(STATE_DIR, "backups")
 KEEP_BACKUPS = 10
 
-CFG = os.path.join(HOME, ".config")
+# where the apps (nvim, yazi, bat, herdr-app) and `theme` read their config: $XDG_CONFIG_HOME when set
+CFG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+DOT_CONFIG = os.path.join(HOME, ".config")  # fixed paths: zsh/shared.zsh (sourced by name), starship
 HERDR = os.path.join(CFG, "herdr-app")
-YAZI = os.path.join(CFG, "yazi")
+YAZI = os.environ.get("YAZI_CONFIG_HOME") or os.path.join(CFG, "yazi")
 # where lazygit itself reads its config: $XDG_CONFIG_HOME/lazygit if set, else Application Support
 LAZYGIT = os.path.join(os.environ["XDG_CONFIG_HOME"], "lazygit") if os.environ.get("XDG_CONFIG_HOME") \
     else os.path.join(HOME, "Library", "Application Support", "lazygit")
@@ -242,8 +244,8 @@ def entries():
     for n in sorted(names):
         add("fonts", "fonts/" + n, os.path.join(fonts, n))
     # zsh: the shared part only (each laptop's ~/.zshrc sources it, so its own setup stays as is)
-    add("zsh", "zsh/shared.zsh", os.path.join(CFG, "zsh", "shared.zsh"))
-    add("zsh", "zsh/starship-simple.toml", os.path.join(CFG, "starship-simple.toml"))
+    add("zsh", "zsh/shared.zsh", os.path.join(DOT_CONFIG, "zsh", "shared.zsh"))
+    add("zsh", "zsh/starship-simple.toml", os.path.join(DOT_CONFIG, "starship-simple.toml"))
     # theme switcher + the theme choice
     add("theme", "bin/theme", os.path.join(HOME, ".local", "bin", "theme"))
     add("theme", "theme-switcher/state.json", os.path.join(CFG, "theme-switcher", "state.json"))
