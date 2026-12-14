@@ -168,9 +168,9 @@ theme init zsh                print the zsh hook (already included in zsh/shared
 Short names work: `mocha`, `dawn`, `gruv`, `rose`, `matte`, …
 
 **Families** (a dark and a light theme that belong together): tokyonight, catppuccin, gruvbox,
-gruvbox-material, rose-pine, everforest, kanagawa, flexoki, nightfox, ayu, github, onedark,
+gruvbox-material, rose-pine, everforest, edge, kanagawa, flexoki, nightfox, ayu, github, onedark,
 solarized, night-owl, **moby** (Night Owl softened: dimmer text by night, dimmer paper by day),
-monokai, dracula, modus, oxocarbon, matte-black (dark only).
+monokai, dracula, modus, oxocarbon, sonokai and matte-black (both dark only).
 
 **Menu bar:** ⌃⌥⌘T opens the theme search window, ⌃⌥⌘D toggles dark/light.
 

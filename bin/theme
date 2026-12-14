@@ -110,6 +110,8 @@ NVIM_PLUGINS = {
     "modus": ("miikanissi/modus-themes.nvim", "modus-themes.nvim"),
     "oxocarbon": ("nyoom-engineering/oxocarbon.nvim", "oxocarbon.nvim"),
     "matteblack": ("tahayvr/matteblack.nvim", "matteblack.nvim"),
+    "sonokai": ("sainnhe/sonokai", "sonokai"),
+    "edge": ("sainnhe/edge", "edge"),
 }
 BASE16_PLUGIN = ("nvim-mini/mini.base16", "mini.base16")  # fallback for themes without a plugin
 
@@ -126,14 +128,15 @@ def family(name, dark, light):
 
 
 def theme(name, fam, appearance, nvim, bat, pal, ansi=None, lazygit=None, delta=None, nvim_remap=None,
-          nvim_dim=0):
+          nvim_dim=0, nvim_globals=None):
     """nvim_remap: {"#old": "#new"} applied to every highlight group (and terminal colour) after the
     nvim colorscheme loads, for custom variants of a theme whose plugin hard-codes its colours.
-    nvim_dim: every other text colour the plugin sets is mixed this far towards the background."""
+    nvim_dim: every other text colour the plugin sets is mixed this far towards the background.
+    nvim_globals: vim.g settings made before the colorscheme loads (sainnhe's styles: sonokai_style)."""
     p = _pal(pal)
     THEMES[name] = {
         "name": name, "family": fam, "appearance": appearance, "nvim_remap": nvim_remap or {},
-        "nvim_dim": nvim_dim,
+        "nvim_dim": nvim_dim, "nvim_globals": nvim_globals or {},
         "nvim": nvim, "bat": bat, "p": p,
         "ansi": ansi.split() if ansi else None,
         "lazygit": lazygit or {}, "delta": delta or {},
@@ -376,8 +379,9 @@ theme("moby-light", "moby", "light", None, [],
       "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272 "
       "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272")
 
-# --- Monokai (loctvl842/monokai-pro.nvim: classic / pro / light filters; line highlight, selection and
-# terminal colours as the plugin computes them; Monokai has no blue, so terminal blue is its orange) ---
+# --- Monokai (loctvl842/monokai-pro.nvim: classic / pro / machine / octagon / ristretto / spectrum /
+# light filters; line highlight, selection and terminal colours as the plugin computes them; Monokai
+# has no blue, so terminal blue is its orange) ---
 family("monokai", "monokai", "monokai-pro-light")
 theme("monokai", "monokai", "dark", ("monokai-pro", "monokai-pro-classic"), ["Monokai Extended"],
       "bg=#272822 bg_dark=#1d1e19 bg_hl=#32332c sel=#3e3f38 surface=#57584f comment=#6e7066 muted=#919288 "
@@ -391,6 +395,30 @@ theme("monokai-pro", "monokai", "dark", ("monokai-pro", "monokai-pro"), [],
       "purple=#ab9df2 accent=#ffd866 author=#ab9df2 wall=purple,cyan silver=0.45",
       "#221f22 #ff6188 #a9dc76 #ffd866 #fc9867 #ab9df2 #78dce8 #fcfcfa "
       "#727072 #ff6188 #a9dc76 #ffd866 #fc9867 #ab9df2 #78dce8 #fcfcfa")
+theme("monokai-pro-machine", "monokai", "dark", ("monokai-pro", "monokai-pro-machine"), [],
+      "bg=#273136 bg_dark=#1d2528 bg_hl=#303a40 sel=#3e484d surface=#545f62 comment=#6b7678 muted=#8b9798 "
+      "fg=#f2fffc red=#ff6d7e orange=#ffb270 yellow=#ffed72 green=#a2e57b cyan=#7cd5f1 blue=#7cd5f1 "
+      "purple=#baa0f8 accent=#ffed72 author=#baa0f8 wall=purple,cyan silver=0.45",
+      "#1d2528 #ff6d7e #a2e57b #ffed72 #ffb270 #baa0f8 #7cd5f1 #f2fffc "
+      "#6b7678 #ff6d7e #a2e57b #ffed72 #ffb270 #baa0f8 #7cd5f1 #f2fffc")
+theme("monokai-pro-octagon", "monokai", "dark", ("monokai-pro", "monokai-pro-octagon"), [],
+      "bg=#282a3a bg_dark=#1e1f2b bg_hl=#313442 sel=#3e414f surface=#535763 comment=#696d77 muted=#888d94 "
+      "fg=#eaf2f1 red=#ff657a orange=#ff9b5e yellow=#ffd76d green=#bad761 cyan=#9cd1bb blue=#9cd1bb "
+      "purple=#c39ac9 accent=#ffd76d author=#c39ac9 wall=purple,cyan silver=0.45",
+      "#1e1f2b #ff657a #bad761 #ffd76d #ff9b5e #c39ac9 #9cd1bb #eaf2f1 "
+      "#696d77 #ff657a #bad761 #ffd76d #ff9b5e #c39ac9 #9cd1bb #eaf2f1")
+theme("monokai-pro-ristretto", "monokai", "dark", ("monokai-pro", "monokai-pro-ristretto"), [],
+      "bg=#2c2525 bg_dark=#211c1c bg_hl=#362e2e sel=#443c3c surface=#5b5353 comment=#72696a muted=#948a8b "
+      "fg=#fff1f3 red=#fd6883 orange=#f38d70 yellow=#f9cc6c green=#adda78 cyan=#85dacc blue=#85dacc "
+      "purple=#a8a9eb accent=#f9cc6c author=#a8a9eb wall=purple,cyan silver=0.45",
+      "#211c1c #fd6883 #adda78 #f9cc6c #f38d70 #a8a9eb #85dacc #fff1f3 "
+      "#72696a #fd6883 #adda78 #f9cc6c #f38d70 #a8a9eb #85dacc #fff1f3")
+theme("monokai-pro-spectrum", "monokai", "dark", ("monokai-pro", "monokai-pro-spectrum"), [],
+      "bg=#222222 bg_dark=#191919 bg_hl=#2c2c2c sel=#3a393b surface=#525053 comment=#69676c muted=#8b888f "
+      "fg=#f7f1ff red=#fc618d orange=#fd9353 yellow=#fce566 green=#7bd88f cyan=#5ad4e6 blue=#5ad4e6 "
+      "purple=#948ae3 accent=#fce566 author=#948ae3 wall=purple,cyan silver=0.45",
+      "#191919 #fc618d #7bd88f #fce566 #fd9353 #948ae3 #5ad4e6 #f7f1ff "
+      "#69676c #fc618d #7bd88f #fce566 #fd9353 #948ae3 #5ad4e6 #f7f1ff")
 theme("monokai-pro-light", "monokai", "light", ("monokai-pro", "monokai-pro-light"), [],
       "bg=#faf4f2 bg_dark=#ede7e5 bg_hl=#f0eae8 sel=#e5dfde surface=#bfb9ba comment=#a59fa0 muted=#706b6e "
       "fg=#29242a red=#e14775 orange=#e16032 yellow=#cc7a0a green=#269d69 cyan=#1c8ca8 blue=#1c8ca8 "
@@ -548,6 +576,84 @@ theme("matte-black", "matte-black", "dark", ("matteblack", "matteblack"), [],
       "purple=#d35f5f accent=#e68e0d cursor=#eaeaea author=#f59e0b wall=muted,accent",
       "#333333 #d35f5f #ffc107 #b91c1c #e68e0d #d35f5f #bebebe #bebebe "
       "#8a8a8d #b91c1c #ffc107 #b90a0a #f59e0b #b91c1c #eaeaea #ffffff")
+
+# --- Sonokai (sainnhe/sonokai; Monokai Pro-based, dark only: picking it keeps the light theme).
+# Styles via g:sonokai_style. Sonokai has no cyan: its blue is a cyan and serves as both. ---
+family("sonokai", "sonokai", None)
+theme("sonokai", "sonokai", "dark", ("sonokai", "sonokai"), [],
+      "bg=#2c2e34 bg_dark=#181819 bg_hl=#363944 sel=#414550 surface=#595f6f comment=#7f8490 muted=#a7aab1 "
+      "fg=#e2e2e3 red=#fc5d7c orange=#f39660 yellow=#e7c664 green=#9ed072 cyan=#76cce0 blue=#76cce0 "
+      "purple=#b39df3 accent=#9ed072 author=#76cce0 wall=cyan,purple silver=0.4",
+      "#414550 #fc5d7c #9ed072 #e7c664 #76cce0 #b39df3 #76cce0 #e2e2e3 "
+      "#7f8490 #fc5d7c #9ed072 #e7c664 #76cce0 #b39df3 #76cce0 #e2e2e3",
+      nvim_globals={"sonokai_style": "default"})
+theme("sonokai-atlantis", "sonokai", "dark", ("sonokai", "sonokai"), [],
+      "bg=#2a2f38 bg_dark=#181a1c bg_hl=#373c4b sel=#424b5b surface=#5a6477 comment=#828a9a muted=#a8aeb8 "
+      "fg=#e1e3e4 red=#ff6578 orange=#f69c5e yellow=#eacb64 green=#9dd274 cyan=#72cce8 blue=#72cce8 "
+      "purple=#ba9cf3 accent=#9dd274 author=#72cce8 wall=cyan,purple silver=0.4",
+      "#424b5b #ff6578 #9dd274 #eacb64 #72cce8 #ba9cf3 #72cce8 #e1e3e4 "
+      "#828a9a #ff6578 #9dd274 #eacb64 #72cce8 #ba9cf3 #72cce8 #e1e3e4",
+      nvim_globals={"sonokai_style": "atlantis"})
+theme("sonokai-andromeda", "sonokai", "dark", ("sonokai", "sonokai"), [],
+      "bg=#2b2d3a bg_dark=#181a1c bg_hl=#363a4e sel=#3f445b surface=#5a5e7a comment=#7e8294 muted=#a6a9b4 "
+      "fg=#e1e3e4 red=#fb617e orange=#f89860 yellow=#edc763 green=#9ed06c cyan=#6dcae8 blue=#6dcae8 "
+      "purple=#bb97ee accent=#9ed06c author=#6dcae8 wall=cyan,purple silver=0.4",
+      "#3f445b #fb617e #9ed06c #edc763 #6dcae8 #bb97ee #6dcae8 #e1e3e4 "
+      "#7e8294 #fb617e #9ed06c #edc763 #6dcae8 #bb97ee #6dcae8 #e1e3e4",
+      nvim_globals={"sonokai_style": "andromeda"})
+theme("sonokai-shusia", "sonokai", "dark", ("sonokai", "sonokai"), [],
+      "bg=#2d2a2e bg_dark=#1a181a bg_hl=#3b383e sel=#49464e surface=#605d68 comment=#848089 muted=#aaa7ad "
+      "fg=#e3e1e4 red=#f85e84 orange=#ef9062 yellow=#e5c463 green=#9ecd6f cyan=#7accd7 blue=#7accd7 "
+      "purple=#ab9df2 accent=#9ecd6f author=#7accd7 wall=cyan,purple silver=0.4",
+      "#49464e #f85e84 #9ecd6f #e5c463 #7accd7 #ab9df2 #7accd7 #e3e1e4 "
+      "#848089 #f85e84 #9ecd6f #e5c463 #7accd7 #ab9df2 #7accd7 #e3e1e4",
+      nvim_globals={"sonokai_style": "shusia"})
+theme("sonokai-maia", "sonokai", "dark", ("sonokai", "sonokai"), [],
+      "bg=#273136 bg_dark=#1c1e1f bg_hl=#353f46 sel=#414b53 surface=#55626d comment=#82878b muted=#a8abae "
+      "fg=#e1e2e3 red=#f76c7c orange=#f3a96a yellow=#e3d367 green=#9cd57b cyan=#78cee9 blue=#78cee9 "
+      "purple=#baa0f8 accent=#9cd57b author=#78cee9 wall=cyan,purple silver=0.4",
+      "#414b53 #f76c7c #9cd57b #e3d367 #78cee9 #baa0f8 #78cee9 #e1e2e3 "
+      "#82878b #f76c7c #9cd57b #e3d367 #78cee9 #baa0f8 #78cee9 #e1e2e3",
+      nvim_globals={"sonokai_style": "maia"})
+theme("sonokai-espresso", "sonokai", "dark", ("sonokai", "sonokai"), [],
+      "bg=#312c2b bg_dark=#1f1e1c bg_hl=#413937 sel=#4e433f surface=#6a5e59 comment=#90817b muted=#b2a8a4 "
+      "fg=#e4e3e1 red=#f86882 orange=#f08d71 yellow=#f0c66f green=#a6cd77 cyan=#81d0c9 blue=#81d0c9 "
+      "purple=#9fa0e1 accent=#a6cd77 author=#81d0c9 wall=cyan,purple silver=0.4",
+      "#4e433f #f86882 #a6cd77 #f0c66f #81d0c9 #9fa0e1 #81d0c9 #e4e3e1 "
+      "#90817b #f86882 #a6cd77 #f0c66f #81d0c9 #9fa0e1 #81d0c9 #e4e3e1",
+      nvim_globals={"sonokai_style": "espresso"})
+
+# --- Edge (sainnhe/edge; Atom One-inspired, clean and elegant). Styles via g:edge_style.
+# Edge has no orange: yellow stands in. ---
+family("edge", "edge-dark", "edge-light")
+theme("edge-dark", "edge", "dark", ("edge", "edge"), [],
+      "bg=#2c2e34 bg_dark=#202023 bg_hl=#363944 sel=#414550 surface=#535c6a comment=#758094 muted=#959fb0 "
+      "fg=#c5cdd9 red=#ec7279 orange=#deb974 yellow=#deb974 green=#a0c980 cyan=#5dbbc1 blue=#6cb6eb "
+      "purple=#d38aea accent=#6cb6eb author=#d38aea wall=blue,purple silver=0.4",
+      "#414550 #ec7279 #a0c980 #deb974 #6cb6eb #d38aea #5dbbc1 #c5cdd9 "
+      "#758094 #ec7279 #a0c980 #deb974 #6cb6eb #d38aea #5dbbc1 #c5cdd9",
+      nvim_globals={"edge_style": "default"})
+theme("edge-aura", "edge", "dark", ("edge", "edge"), [],
+      "bg=#2b2d37 bg_dark=#202023 bg_hl=#363a49 sel=#404455 surface=#535c6a comment=#758094 muted=#959fb0 "
+      "fg=#c5cdd9 red=#ec7279 orange=#deb974 yellow=#deb974 green=#a0c980 cyan=#5dbbc1 blue=#6cb6eb "
+      "purple=#d38aea accent=#6cb6eb author=#d38aea wall=blue,purple silver=0.4",
+      "#404455 #ec7279 #a0c980 #deb974 #6cb6eb #d38aea #5dbbc1 #c5cdd9 "
+      "#758094 #ec7279 #a0c980 #deb974 #6cb6eb #d38aea #5dbbc1 #c5cdd9",
+      nvim_globals={"edge_style": "aura"})
+theme("edge-neon", "edge", "dark", ("edge", "edge"), [],
+      "bg=#2b2d3a bg_dark=#202023 bg_hl=#363a4e sel=#3f445b surface=#535c6a comment=#758094 muted=#959fb0 "
+      "fg=#c5cdd9 red=#ec7279 orange=#deb974 yellow=#deb974 green=#a0c980 cyan=#5dbbc1 blue=#6cb6eb "
+      "purple=#d38aea accent=#6cb6eb author=#d38aea wall=blue,purple silver=0.4",
+      "#3f445b #ec7279 #a0c980 #deb974 #6cb6eb #d38aea #5dbbc1 #c5cdd9 "
+      "#758094 #ec7279 #a0c980 #deb974 #6cb6eb #d38aea #5dbbc1 #c5cdd9",
+      nvim_globals={"edge_style": "neon"})
+theme("edge-light", "edge", "light", ("edge", "edge"), [],
+      "bg=#fafafa bg_dark=#eef1f4 bg_hl=#e8ebf0 sel=#dde2e7 surface=#bac3cb comment=#8790a0 muted=#6f7684 "
+      "fg=#4b505b red=#d05858 orange=#be7e05 yellow=#be7e05 green=#608e32 cyan=#3a8b84 blue=#5079be "
+      "purple=#b05ccc accent=#5079be author=#b05ccc wall=blue,purple silver=0.4",
+      "#4b505b #d05858 #608e32 #be7e05 #5079be #b05ccc #3a8b84 #e8ebf0 "
+      "#8790a0 #d05858 #608e32 #be7e05 #5079be #b05ccc #3a8b84 #e8ebf0",
+      nvim_globals={"edge_style": "default"})
 
 # ---------------------------------------------------------------------------
 # Colour helpers
@@ -1390,6 +1496,8 @@ def nvim_module():
         if t["nvim"]:
             e["plugin"] = NVIM_PLUGINS[t["nvim"][0]][1]
             e["colorscheme"] = t["nvim"][1]
+            if t["nvim_globals"]:
+                e["globals"] = t["nvim_globals"]
         if t["nvim_remap"] or t["nvim_dim"]:
             e["remap"] = {k.lower(): v.lower() for k, v in t["nvim_remap"].items()}
             e["dim"], e["dim_to"] = t["nvim_dim"], t["p"]["bg"]
@@ -1432,6 +1540,7 @@ function M.apply(mode)
   vim.g.colors_name = nil
   vim.o.background = t.background
   M.current, M.remapped = nil, false
+  for k, v in pairs(t.globals or {}) do vim.g[k] = v end
   if t.colorscheme and pcall(vim.cmd.colorscheme, t.colorscheme) then M.current = name; return end
   pcall(function() require("lazy").load({ plugins = { "mini.base16" } }) end)
   local ok = pcall(function() require("mini.base16").setup({ palette = t.base16, use_cterm = true }) end)
@@ -3566,6 +3675,10 @@ FAMILY_INFO = {
                   "IBM's Carbon design system: a quiet monochrome base where colour is reserved for meaning"),
     "moby": ("Night Owl, softened: dimmer text by night, dimmer paper by day",
              "a custom take on Night Owl for long sessions: same navy and accents, less glare"),
+    "sonokai": ("Monokai Pro's vivid colours on soft charcoal; dark only",
+                "sainnhe's high-contrast take on Monokai Pro, with six background moods"),
+    "edge": ("clean, elegant blues and purples; One Dark-like",
+             "inspired by Atom One and Material: clear and calm, by the maker of Everforest"),
     "matte-black": ("near-black greys with amber accents; dark only",
                     "Omarchy's low-distraction theme: almost monochrome, colour only where it matters"),
 }
@@ -3575,11 +3688,17 @@ VARIANT_INFO = {
     "rose-pine": "main", "rose-pine-moon": "lighter, bluer",
     "ayu-dark": "near-black", "ayu-mirage": "softer blue-grey",
     "monokai": "original Sublime colours", "monokai-pro": "modern, softer charcoal",
+    "monokai-pro-machine": "teal-grey", "monokai-pro-octagon": "blue-violet, muted accents",
+    "monokai-pro-ristretto": "warm coffee red-brown", "monokai-pro-spectrum": "neutral dark grey",
+    "monokai-pro-light": "warm off-white",
     "kanagawa-wave": "default, blue ink", "kanagawa-dragon": "darker, muted, earthy",
     "nightfox": "blue", "carbonfox": "near-black, IBM Carbon", "nordfox": "Nord colours",
     "terafox": "deep teal", "duskfox": "purple dusk (Rosé Pine-like)",
     "dayfox": "warm paper", "dawnfox": "soft rose (Rosé Pine Dawn-like)",
     "dracula": "", "alucard": "official light variant",
+    "sonokai": "default", "sonokai-atlantis": "blue-grey", "sonokai-andromeda": "indigo",
+    "sonokai-shusia": "warm plum-grey", "sonokai-maia": "teal-grey", "sonokai-espresso": "coffee brown",
+    "edge-dark": "neutral grey", "edge-aura": "bluer", "edge-neon": "indigo", "edge-light": "paper white",
 }
 
 
