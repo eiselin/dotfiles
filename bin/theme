@@ -3228,7 +3228,13 @@ final class Picker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSear
             for kind in ["dark", "light"] {
                 for v in f[kind] as? [[String: Any]] ?? [] {
                     let vn = v["name"] as? String ?? "", note = v["note"] as? String ?? ""
-                    all.append(PickRow(fam: f, name: vn, sub: note.isEmpty ? kind : kind + " · " + note,
+                    // a variant's card shows its own sample in its slot (the family's pick in the other)
+                    var card = f
+                    card["name"] = vn
+                    card["card_id"] = "variant:" + vn  // a variant can share its family's name (monokai)
+                    card["current"] = v["current"]
+                    if let s = v["sample"] { card["sample_" + kind] = s }
+                    all.append(PickRow(fam: card, name: vn, sub: note.isEmpty ? kind : kind + " · " + note,
                                        swatch: v["swatch"] as? [String], variant: true,
                                        current: (v["current"] as? Bool) == true,
                                        text: [vn, kind, note].joined(separator: " ").lowercased()))
@@ -3268,8 +3274,9 @@ final class Picker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     func showCard(_ f: [String: Any]?) {
         let name = f?["name"] as? String ?? ""
-        if name == shownCard { return }
-        shownCard = name
+        let id = f?["card_id"] as? String ?? name
+        if id == shownCard { return }
+        shownCard = id
         cardHost.subviews.forEach { $0.removeFromSuperview() }
         guard let f = f else { return }
         let v = cardView(f) { [weak self] in self?.choose(["set", name]) }
@@ -3500,7 +3507,8 @@ def cmd_menu_json(state):
     for fam, d, l in FAMILIES:
         def variants(kind):
             return [{"name": n, "note": VARIANT_INFO.get(n, ""), "current": state.get(kind) == n,
-                     "swatch": [t["p"]["bg"], t["p"]["accent"], t["p"]["red"], t["p"]["green"], t["p"]["yellow"]]}
+                     "swatch": [t["p"]["bg"], t["p"]["accent"], t["p"]["red"], t["p"]["green"], t["p"]["yellow"]],
+                     "sample": menu_sample(t)}
                     for n, t in THEMES.items() if t["family"] == fam and t["appearance"] == kind]
         looks, idea = FAMILY_INFO.get(fam, ("", ""))
         pd = THEMES[d]["p"]
@@ -3517,7 +3525,11 @@ def menubar_build():
         sys.exit("\n".join(WARNINGS) or "the menu-bar app needs swiftc (xcode-select --install)")
     os.makedirs(SHARE, exist_ok=True)
     if not os.path.exists(MENUBAR_APP) or read_bytes(MENUBAR_APP) != read_bytes(exe):
-        shutil.copy2(exe, MENUBAR_APP)  # stable path for the login item
+        # a new file, not an overwrite: macOS caches a binary's signature by file, and kills a
+        # rewritten one at launch (OS_REASON_CODESIGNING)
+        tmp = MENUBAR_APP + ".new"
+        shutil.copy2(exe, tmp)
+        os.replace(tmp, MENUBAR_APP)  # stable path for the login item
     return MENUBAR_APP
 
 
