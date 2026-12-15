@@ -88,7 +88,8 @@ DEFAULT_STATE = {"dark": "tokyonight-night", "light": "catppuccin-latte"}
 # focused pane / shown tab outline in herdr-app, where the theme's own ports use another
 # colour than its accent; defaults to accent), tab (Vivaldi's selected tab; defaults to an accent tint
 # picked by vivaldi_selected_tab), silver (how far the wallpaper is blended towards silver grey,
-# 0..1; defaults to WALL_SILVER's amount).
+# 0..1; defaults to WALL_SILVER's amount), sun (the palette colour of the sunrise / sunset glow;
+# defaults to orange).
 # ansi = the 16 terminal colours (derived from the palette when omitted).
 
 NVIM_PLUGINS = {
@@ -113,6 +114,9 @@ NVIM_PLUGINS = {
     "matteblack": ("tahayvr/matteblack.nvim", "matteblack.nvim"),
     "sonokai": ("sainnhe/sonokai", "sonokai"),
     "edge": ("sainnhe/edge", "edge"),
+    "melange": ("savq/melange-nvim", "melange-nvim"),
+    "cyberdream": ("scottmckendry/cyberdream.nvim", "cyberdream.nvim"),
+    "solarized-osaka": ("craftzdog/solarized-osaka.nvim", "solarized-osaka.nvim"),
 }
 BASE16_PLUGIN = ("nvim-mini/mini.base16", "mini.base16")  # fallback for themes without a plugin
 
@@ -341,6 +345,22 @@ theme("solarized-light", "solarized", "light", ("solarized", "solarized"), ["Sol
       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
       "#657b83 #cb4b16 #859900 #b58900 #268bd2 #6c71c4 #2aa198 #fdf6e3")
 
+# --- Solarized Osaka (craftzdog/solarized-osaka.nvim; Solarized accents on a deeper, inkier
+# base; the plugin draws no background of its own: the terminal's, so these bg values) ---
+family("solarized-osaka", "solarized-osaka", "solarized-osaka-light")
+theme("solarized-osaka", "solarized-osaka", "dark", ("solarized-osaka", "solarized-osaka"), [],
+      "bg=#00141a bg_dark=#000c10 bg_hl=#002d38 sel=#073541 surface=#274c55 comment=#586e74 "
+      "muted=#647a82 fg=#9fabad red=#db302d orange=#c94c16 yellow=#b28500 green=#849900 cyan=#29a298 "
+      "blue=#268bd3 purple=#6d72c5 accent=#268bd3 author=#d23681 wall=cyan,blue silver=0.35",
+      "#073541 #db302d #849900 #b28500 #268bd3 #d23681 #29a298 #9fabad "
+      "#586e74 #db302d #849900 #b28500 #268bd3 #d23681 #29a298 #adb8b8")
+theme("solarized-osaka-light", "solarized-osaka", "light", ("solarized-osaka", "solarized-osaka-light"), [],
+      "bg=#fdf6e2 bg_dark=#ede7d4 bg_hl=#f5eedb sel=#ede7d4 surface=#adb8b8 comment=#93a1a1 "
+      "muted=#647a82 fg=#586e74 red=#db302d orange=#c94c16 yellow=#b28500 green=#849900 cyan=#29a298 "
+      "blue=#268bd3 purple=#6d72c5 accent=#268bd3 author=#d23681 wall=cyan,blue silver=0.35",
+      "#586e74 #db302d #849900 #b28500 #268bd3 #d23681 #29a298 #ede7d4 "
+      "#647a82 #db302d #849900 #b28500 #268bd3 #d23681 #29a298 #fdf6e2")
+
 # --- Night Owl / Light Owl (oxfist/night-owl.nvim; Light Owl has no plugin -> mini.base16) ---
 family("night-owl", "night-owl", "light-owl")
 theme("night-owl", "night-owl", "dark", ("night-owl", "night-owl"), [],
@@ -356,29 +376,35 @@ theme("light-owl", "night-owl", "light", None, [],
       "#403f53 #de3d3b #08916a #e0af02 #288ed7 #d6438a #2aa298 #93a1a1 "
       "#403f53 #de3d3b #08916a #daaa01 #288ed7 #d6438a #2aa298 #93a1a1")
 
-# --- Moby (custom): Night Owl with dimmer text in the dark half (fg #d6deeb -> #bcc5d3, white -> fg)
-# and a dimmer paper in the light half (Light Owl #fbfbfb -> #d8d8d8). nvim: night-owl.nvim with its
-# colours remapped; the light half has no plugin, so mini.base16 follows the palette. ---
+# --- Moby (custom): Night Owl's accents, low contrast on a dark silver grey (a hint of cool) in the dark half
+# (night-owl.nvim's blue backgrounds and blue-greys remapped to near-neutral greys of matching lightness,
+# squeezed together; its near-whites dimmed and neutralised; accents toned towards the background), and
+# a dimmer paper in the light half (Light Owl #fbfbfb -> #cdcdcd). The light half has no plugin, so
+# mini.base16 follows the palette. ---
 family("moby", "moby-dark", "moby-light")
 theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
-      "bg=#011627 bg_dark=#010e1a bg_hl=#0b2942 sel=#1d3b53 surface=#234d70 comment=#637777 muted=#7e97ac "
-      "fg=#bcc5d3 red=#dc4e4d orange=#e38366 yellow=#d9b685 green=#9fcb62 cyan=#75cbbd blue=#789eee "
-      "purple=#b788da accent=#789eee author=#b788da cursor=#bcc5d3 wall=cyan,purple silver=0.35",
-      "#011627 #dc4e4d #1fca68 #b5d472 #789eee #b788da #1eb99e #bcc5d3 "
-      "#575656 #dc4e4d #1fca68 #ebda8c #789eee #b788da #75cbbd #d6deeb",
-      # every near-white night-owl.nvim uses, dimmed by the same amount (12% towards the background);
-      # every other text colour is toned down 8% by nvim_dim, like the palette accents above
-      nvim_dim=0.08, nvim_remap={"#d6deeb": "#bcc5d3", "#ffffff": "#d6deeb", "#d7dbe0": "#bdc3ca", "#e0e2ea": "#c5cad3",
-                  "#eef1f8": "#d2d7df", "#d2dee7": "#b9c6d0", "#cccccc": "#b4b6b8", "#c5e4fc": "#adcbe2",
-                  "#caece6": "#b2d2cf", "#d9f5dd": "#bfdac7",
-                  "#021727": "#011627",  # the plugin's bg is one step off the terminal's
-                  "#637777": "#637777", "#7e97ac": "#7e97ac"})  # comments and muted text: not dimmed
+      "bg=#252729 bg_dark=#1e2021 bg_hl=#313436 sel=#3d4043 surface=#4d5155 comment=#6d7379 "
+      "muted=#94999e fg=#a3a7ab red=#d14c4b orange=#cc785f yellow=#c3a57a green=#90b75b cyan=#6bb7ab "
+      "blue=#6e90d6 purple=#a57cc5 accent=#6e90d6 author=#a57cc5 cursor=#a3a7ab wall=cyan,blue sun=yellow "
+      "silver=0.55",
+      "#313436 #d14c4b #90b75b #c3a57a #6e90d6 #a57cc5 #6bb7ab #a3a7ab "
+      "#6d7379 #d54c4c #9ac460 #d2b081 #7599e6 #b184d3 #72c4b7 #b7babd",
+      nvim_dim=0.18, nvim_remap={"#021727": "#252729", "#011627": "#252729", "#010d18": "#1e2021", "#01111d": "#1e2021",
+                  "#021320": "#1e2021", "#0e293f": "#313436", "#0b2942": "#313436", "#092135": "#2c2e31",
+                  "#072232": "#2a2d2f", "#1d3b53": "#3d4043", "#1e364a": "#3a3d40", "#063e5d": "#383b3e",
+                  "#2e485c": "#45494d", "#262a39": "#373a3d", "#20395d": "#414448", "#1f395d": "#414448",
+                  "#273845": "#3b3f42", "#36414a": "#424649", "#33384d": "#424649", "#2f3350": "#424549",
+                  "#2e2d5e": "#46494d", "#5f7e97": "#7a8087", "#4b6479": "#63696e", "#7e97ac": "#94999e",
+                  "#89a4bb": "#a1a5aa", "#637777": "#6d7379", "#9b9ea4": "#9ea3a8", "#585858": "#5a5f64",
+                  "#969696": "#959a9f", "#d6deeb": "#a3a7ab", "#ffffff": "#b7babd", "#d7dbe0": "#a0a4a8",
+                  "#e0e2ea": "#a6aaad", "#eef1f8": "#afb2b6", "#d2dee7": "#a0a4a8", "#cccccc": "#959a9f",
+                  "#c5e4fc": "#a3a7ab", "#caece6": "#9fa3a7", "#d9f5dd": "#a7abaf", "#80a4c2": "#9fa4aa"})
 theme("moby-light", "moby", "light", None, [],
-      "bg=#d8d8d8 bg_dark=#cecece bg_hl=#cecece sel=#bfbfbf surface=#a9adb2 comment=#757c91 muted=#555b81 "
-      "fg=#39384a red=#d72624 orange=#be4845 yellow=#896b01 green=#077f5d cyan=#097c7f blue=#396ad3 "
-      "purple=#994cc3 accent=#396ad3 author=#994cc3 tab=#2e55a9 wall=cyan,purple silver=0.35",
-      "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272 "
-      "#39384a #d72624 #077f5d #896b01 #2174b1 #cb2c79 #207c74 #637272")
+      "bg=#cdcdcd bg_dark=#c3c3c3 bg_hl=#c3c3c3 sel=#b4b4b4 surface=#9da2a8 comment=#6d7489 muted=#4f5477 "
+      "fg=#313140 red=#c82322 orange=#b3413f yellow=#7f6301 green=#077657 cyan=#087375 blue=#2e61cf "
+      "purple=#9241bf accent=#2e61cf author=#9241bf tab=#2a4e9b wall=cyan,blue silver=0.35",
+      "#313140 #c82322 #077657 #7f6301 #1f6ca5 #bd2971 #1e736c #5c6a6a "
+      "#313140 #c82322 #077657 #7f6301 #1f6ca5 #bd2971 #1e736c #5c6a6a")
 
 # --- Monokai (loctvl842/monokai-pro.nvim: classic / pro / machine / octagon / ristretto / spectrum /
 # light filters; line highlight, selection and terminal colours as the plugin computes them; Monokai
@@ -577,6 +603,37 @@ theme("matte-black", "matte-black", "dark", ("matteblack", "matteblack"), [],
       "purple=#d35f5f accent=#e68e0d cursor=#eaeaea author=#f59e0b wall=muted,accent",
       "#333333 #d35f5f #ffc107 #b91c1c #e68e0d #d35f5f #bebebe #bebebe "
       "#8a8a8d #b91c1c #ffc107 #b90a0a #f59e0b #b91c1c #eaeaea #ffffff")
+
+# --- Melange (savq/melange-nvim; warm and cosy, comments readable rather than hidden; the
+# colorscheme follows 'background') ---
+family("melange", "melange-dark", "melange-light")
+theme("melange-dark", "melange", "dark", ("melange", "melange"), [],
+      "bg=#292522 bg_dark=#1f1c1a bg_hl=#34302c sel=#403a36 surface=#5c5148 comment=#c1a78e "
+      "muted=#c1a78e fg=#ece1d7 red=#d47766 orange=#e49b5d yellow=#ebc06d green=#85b695 cyan=#89b3b6 "
+      "blue=#a3a9ce purple=#cf9bc2 accent=#e49b5d author=#ebc06d wall=cyan,yellow silver=0.4",
+      "#34302c #bd8183 #78997a #e49b5d #7f91b2 #b380b0 #7b9695 #c1a78e "
+      "#867462 #d47766 #85b695 #ebc06d #a3a9ce #cf9bc2 #89b3b6 #ece1d7")
+theme("melange-light", "melange", "light", ("melange", "melange"), [],
+      "bg=#f1f1f1 bg_dark=#e9e1db bg_hl=#ece7e4 sel=#d9d3ce surface=#a98a78 comment=#7d6658 "
+      "muted=#7d6658 fg=#54433a red=#bf0021 orange=#bc5c00 yellow=#a06d00 green=#3a684a cyan=#3d6568 "
+      "blue=#465aa4 purple=#904180 accent=#bc5c00 author=#a06d00 wall=cyan,yellow silver=0.4",
+      "#54433a #c77b8b #6e9b72 #bc5c00 #7892bd #be79bb #739797 #e9e1db "
+      "#a98a78 #bf0021 #3a684a #a06d00 #465aa4 #904180 #3d6568 #e9e1db")
+
+# --- Cyberdream (scottmckendry/cyberdream.nvim; high-contrast, futuristic neon) ---
+family("cyberdream", "cyberdream", "cyberdream-light")
+theme("cyberdream", "cyberdream", "dark", ("cyberdream", "cyberdream"), [],
+      "bg=#16181a bg_dark=#0f1112 bg_hl=#1e2124 sel=#3c4048 surface=#4f535a comment=#7b8496 "
+      "muted=#b0b5c0 fg=#ffffff red=#ff6e5e orange=#ffbd5e yellow=#f1ff5e green=#5eff6c cyan=#5ef1ff "
+      "blue=#5ea1ff purple=#bd5eff accent=#5ea1ff author=#bd5eff wall=blue,cyan silver=0.45",
+      "#1e2124 #ff6e5e #5eff6c #f1ff5e #5ea1ff #bd5eff #5ef1ff #ffffff "
+      "#7b8496 #ff6e5e #5eff6c #f1ff5e #5ea1ff #bd5eff #5ef1ff #ffffff")
+theme("cyberdream-light", "cyberdream", "light", ("cyberdream", "cyberdream-light"), [],
+      "bg=#ffffff bg_dark=#eaeaea bg_hl=#f3f3f3 sel=#d1d1d1 surface=#acacac comment=#7b8496 "
+      "muted=#585e6b fg=#16181a red=#d11500 orange=#d17c00 yellow=#997b00 green=#008b0c cyan=#008c99 "
+      "blue=#0057d1 purple=#a018ff accent=#0057d1 author=#a018ff wall=blue,cyan silver=0.45",
+      "#16181a #d11500 #008b0c #997b00 #0057d1 #a018ff #008c99 #eaeaea "
+      "#7b8496 #d11500 #008b0c #997b00 #0057d1 #a018ff #008c99 #eaeaea")
 
 # --- Sonokai (sainnhe/sonokai; Monokai Pro-based, dark only: picking it keeps the light theme).
 # Styles via g:sonokai_style. Sonokai has no cyan: its blue is a cyan and serves as both. ---
@@ -2184,14 +2241,16 @@ def wall_frames(dark, light, mode="dark"):
         lum, vig = curve[k + 1]
         for az in WALL_SUN_AZIMUTHS:
             west = az > 180
-            warm = "orange"  # sunrise and sunset glow (a theme's yellow is often dark mustard: reads olive)
+            # sunrise and sunset glow (a theme's yellow is often dark mustard: reads olive); a theme
+            # can pick another palette colour with sun= (a near-neutral one, where orange reads pink)
+            warm = p.get("sun", "orange")
             if name in ("deep twilight", "blue hour", "twilight"):
                 alpha = {"deep twilight": "0.06", "blue hour": "0.08", "twilight": "0.10"}[name]
                 f = frame(lum, vig, tint, warm, alpha)
             elif name == "on the horizon":
-                f = frame(lum, vig, "orange", warm, "0.13")
+                f = frame(lum, vig, warm, warm, "0.13")
             elif name == "golden hour":
-                f = frame(lum, vig, "orange", warm, "0.14")
+                f = frame(lum, vig, warm, warm, "0.14")
             elif name == "low sun":
                 f = frame(lum, vig, tint, warm, "0.12")
             else:
@@ -3243,6 +3302,7 @@ final class Picker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     func load() {
         all = []
+        shownCard = ""  // the colours may have changed since the last open: draw the card again
         func fetch() -> [[String: Any]]? {
             let data = run(["_menu"], timeout: 20)
             guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -3760,8 +3820,14 @@ FAMILY_INFO = {
               "with colour-blind-safe variants; Emacs' built-in themes"),
     "oxocarbon": ("cool greys with vivid blue, pink and teal",
                   "IBM's Carbon design system: a quiet monochrome base where colour is reserved for meaning"),
-    "moby": ("Night Owl, softened: dimmer text by night, dimmer paper by day",
-             "a custom take on Night Owl for long sessions: same navy and accents, less glare"),
+    "moby": ("Night Owl, softened: low contrast on dark silver by night, dimmer paper by day",
+             "a custom take on Night Owl for long sessions: its accents without the navy and the glare"),
+    "melange": ("warm, cosy browns with soft pastel accents",
+                "a warm palette where comments stay readable; calm on the eyes in daylight and at night"),
+    "cyberdream": ("high-contrast neon on near-black (or pure white)",
+                   "a futuristic, vivid look: every colour crisp and saturated, nothing washed out"),
+    "solarized-osaka": ("Solarized's accents on a deeper, inkier teal-black",
+                        "Solarized reworked for a darker, moodier background (Takuya Matsuyama)"),
     "sonokai": ("Monokai Pro's vivid colours on soft charcoal; dark only",
                 "sainnhe's high-contrast take on Monokai Pro, with six background moods"),
     "edge": ("clean, elegant blues and purples; One Dark-like",
