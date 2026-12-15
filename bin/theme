@@ -383,22 +383,22 @@ theme("light-owl", "night-owl", "light", None, [],
 # mini.base16 follows the palette. ---
 family("moby", "moby-dark", "moby-light")
 theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
-      "bg=#252729 bg_dark=#1e2021 bg_hl=#313436 sel=#3d4043 surface=#4d5155 comment=#6d7379 "
-      "muted=#94999e fg=#a3a7ab red=#d14c4b orange=#cc785f yellow=#c3a57a green=#90b75b cyan=#6bb7ab "
-      "blue=#6e90d6 purple=#a57cc5 accent=#6e90d6 author=#a57cc5 cursor=#a3a7ab wall=cyan,blue sun=yellow "
-      "silver=0.55",
-      "#313436 #d14c4b #90b75b #c3a57a #6e90d6 #a57cc5 #6bb7ab #a3a7ab "
-      "#6d7379 #d54c4c #9ac460 #d2b081 #7599e6 #b184d3 #72c4b7 #b7babd",
-      nvim_dim=0.18, nvim_remap={"#021727": "#252729", "#011627": "#252729", "#010d18": "#1e2021", "#01111d": "#1e2021",
-                  "#021320": "#1e2021", "#0e293f": "#313436", "#0b2942": "#313436", "#092135": "#2c2e31",
-                  "#072232": "#2a2d2f", "#1d3b53": "#3d4043", "#1e364a": "#3a3d40", "#063e5d": "#383b3e",
-                  "#2e485c": "#45494d", "#262a39": "#373a3d", "#20395d": "#414448", "#1f395d": "#414448",
-                  "#273845": "#3b3f42", "#36414a": "#424649", "#33384d": "#424649", "#2f3350": "#424549",
-                  "#2e2d5e": "#46494d", "#5f7e97": "#7a8087", "#4b6479": "#63696e", "#7e97ac": "#94999e",
-                  "#89a4bb": "#a1a5aa", "#637777": "#6d7379", "#9b9ea4": "#9ea3a8", "#585858": "#5a5f64",
-                  "#969696": "#959a9f", "#d6deeb": "#a3a7ab", "#ffffff": "#b7babd", "#d7dbe0": "#a0a4a8",
-                  "#e0e2ea": "#a6aaad", "#eef1f8": "#afb2b6", "#d2dee7": "#a0a4a8", "#cccccc": "#959a9f",
-                  "#c5e4fc": "#a3a7ab", "#caece6": "#9fa3a7", "#d9f5dd": "#a7abaf", "#80a4c2": "#9fa4aa"})
+      "bg=#222425 bg_dark=#1c1d1f bg_hl=#2e3133 sel=#3a3d40 surface=#4c5053 comment=#6c7177 "
+      "muted=#92979c fg=#a0a4a8 red=#d14b4b orange=#cc785e yellow=#c3a479 green=#90b75b cyan=#6bb7ab "
+      "blue=#6e8fd6 purple=#a57cc4 accent=#6e8fd6 author=#a57cc4 cursor=#a0a4a8 wall=cyan,blue "
+      "sun=yellow silver=0.55",
+      "#2e3133 #d14b4b #90b75b #c3a479 #6e8fd6 #a57cc4 #6bb7ab #a0a4a8 "
+      "#6c7177 #d54c4b #9ac460 #d2b081 #7599e6 #b184d3 #72c4b7 #b4b7ba",
+      nvim_dim=0.18, nvim_remap={"#021727": "#222425", "#011627": "#222425", "#010d18": "#1c1d1f", "#01111d": "#1c1d1f",
+                  "#021320": "#1c1d1f", "#0e293f": "#2e3133", "#0b2942": "#2e3133", "#092135": "#292c2e",
+                  "#072232": "#282a2c", "#1d3b53": "#3a3d40", "#1e364a": "#373a3d", "#063e5d": "#36393b",
+                  "#2e485c": "#43464a", "#262a39": "#34373a", "#20395d": "#3e4245", "#1f395d": "#3e4145",
+                  "#273845": "#393c3f", "#36414a": "#3f4346", "#33384d": "#3f4346", "#2f3350": "#3f4246",
+                  "#2e2d5e": "#43474a", "#5f7e97": "#787f85", "#4b6479": "#62676c", "#7e97ac": "#92979c",
+                  "#89a4bb": "#9fa4a8", "#637777": "#6c7177", "#9b9ea4": "#9da1a6", "#585858": "#595d62",
+                  "#969696": "#93989d", "#d6deeb": "#a0a4a8", "#ffffff": "#b4b7ba", "#d7dbe0": "#9da1a5",
+                  "#e0e2ea": "#a3a7ab", "#eef1f8": "#acb0b3", "#d2dee7": "#9ea2a6", "#cccccc": "#93979c",
+                  "#c5e4fc": "#a0a4a8", "#caece6": "#9da1a5", "#d9f5dd": "#a4a8ac", "#80a4c2": "#9da3a8"})
 theme("moby-light", "moby", "light", None, [],
       "bg=#cdcdcd bg_dark=#c3c3c3 bg_hl=#c3c3c3 sel=#b4b4b4 surface=#9da2a8 comment=#6d7489 muted=#4f5477 "
       "fg=#313140 red=#c82322 orange=#b3413f yellow=#7f6301 green=#077657 cyan=#087375 blue=#2e61cf "
