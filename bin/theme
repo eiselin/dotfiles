@@ -68,6 +68,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 HOME = os.path.expanduser("~")
 XDG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
@@ -2989,6 +2990,30 @@ import AppKit
 import Carbon.HIToolbox
 
 let script = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "theme"
+let cacheDir = (ProcessInfo.processInfo.environment["XDG_CACHE_HOME"] ?? NSHomeDirectory() + "/.cache") + "/theme-switcher"
+
+// Problems (a failed `theme` run, a shortcut that could not be registered) go to menubar.log.
+let logPath = cacheDir + "/menubar.log"
+func logLine(_ s: String) {
+    NSLog("theme-menubar: %@", s)
+    let line = "\(ISO8601DateFormatter().string(from: Date())) [\(getpid())] \(s)\n"
+    guard let d = line.data(using: .utf8) else { return }
+    if let h = FileHandle(forWritingAtPath: logPath) { h.seekToEndOfFile(); h.write(d); h.closeFile() }
+    else { FileManager.default.createFile(atPath: logPath, contents: d) }
+}
+
+// One instance only: a second one (started by hand next to the login item) could not get the
+// shortcuts and leaves two icons. It exits 0, so launchd's KeepAlive does not restart it.
+try? FileManager.default.createDirectory(atPath: cacheDir, withIntermediateDirectories: true)
+if let a = try? FileManager.default.attributesOfItem(atPath: logPath), (a[.size] as? Int ?? 0) > 200_000 {
+    try? FileManager.default.removeItem(atPath: logPath)
+}
+let lockFD = open(cacheDir + "/menubar.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+if lockFD >= 0 && flock(lockFD, LOCK_EX | LOCK_NB) != 0 {
+    logLine("another instance is running; exiting")
+    exit(0)
+}
+logLine("started (script \(script))")
 
 func color(_ hex: String) -> NSColor {
     var v: UInt64 = 0
@@ -3218,8 +3243,20 @@ final class Picker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     func load() {
         all = []
-        guard let obj = try? JSONSerialization.jsonObject(with: run(["_menu"])) as? [String: Any],
-              let fams = obj["families"] as? [[String: Any]] else { return }
+        func fetch() -> [[String: Any]]? {
+            let data = run(["_menu"], timeout: 20)
+            guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let fams = obj["families"] as? [[String: Any]] else {
+                logLine("theme _menu: no theme list (\(data.count) bytes)")
+                return nil
+            }
+            return fams
+        }
+        guard let fams = fetch() ?? fetch() else {
+            all = [PickRow(fam: [:], name: "Could not load the themes", sub: "details in ~/.cache/theme-switcher/menubar.log",
+                           swatch: nil, variant: false, current: false, text: "")]
+            return
+        }
         for f in fams {
             let name = f["name"] as? String ?? "", looks = f["looks"] as? String ?? "", idea = f["idea"] as? String ?? ""
             all.append(PickRow(fam: f, name: name, sub: looks, swatch: f["swatch"] as? [String], variant: false,
@@ -3278,7 +3315,7 @@ final class Picker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSear
         if id == shownCard { return }
         shownCard = id
         cardHost.subviews.forEach { $0.removeFromSuperview() }
-        guard let f = f else { return }
+        guard let f = f, !f.isEmpty else { return }
         let v = cardView(f) { [weak self] in self?.choose(["set", name]) }
         v.setFrameOrigin(.zero)
         cardHost.addSubview(v)
@@ -3291,7 +3328,7 @@ final class Picker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     @objc func applySelected() {
         let i = table.selectedRow
-        guard i >= 0, i < rows.count else { return }
+        guard i >= 0, i < rows.count, !rows[i].fam.isEmpty else { return }
         choose(["set", rows[i].name])
     }
 
@@ -3354,19 +3391,36 @@ func subtitle(_ it: NSMenuItem, _ text: String?) {
     if #available(macOS 14.4, *) { it.subtitle = t }
 }
 
-func run(_ args: [String]) -> Data {
+func run(_ args: [String], timeout: TimeInterval = 60) -> Data {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: script)
     p.arguments = args
     var env = ProcessInfo.processInfo.environment
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
     p.environment = env
-    let out = Pipe()
+    let out = Pipe(), err = Pipe()
     p.standardOutput = out
-    p.standardError = FileHandle.nullDevice
-    do { try p.run() } catch { return Data() }
+    p.standardError = err
+    let what = "theme " + args.joined(separator: " ")
+    do { try p.run() } catch {
+        logLine("\(what): could not start: \(error.localizedDescription)")
+        return Data()
+    }
+    // a run that hangs must not hang the app with it
+    let killer = DispatchWorkItem { if p.isRunning { logLine("\(what): no answer after \(Int(timeout))s, stopped"); p.terminate() } }
+    DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: killer)
+    var errData = Data()
+    let errDone = DispatchGroup()
+    errDone.enter()
+    DispatchQueue.global().async { errData = err.fileHandleForReading.readDataToEndOfFile(); errDone.leave() }
     let data = out.fileHandleForReading.readDataToEndOfFile()
     p.waitUntilExit()
+    errDone.wait()
+    killer.cancel()
+    if p.terminationStatus != 0 {
+        let tail = String(decoding: errData.suffix(800), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        logLine("\(what): exit \(p.terminationStatus)\(p.terminationReason == .uncaughtSignal ? " (signal)" : ""): \(tail)")
+    }
     return data
 }
 
@@ -3382,7 +3436,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.toolTip = "Themes (\(App.hotKeyLabel)) · dark/light \(App.modeKeyLabel) · right-click for more"
-        registerHotKey()
+        installHotKeyHandler()
+        registerHotKeys()
+        // re-register after sleep and screen unlock: cheap, and covers keys macOS dropped meanwhile
+        let ws = NSWorkspace.shared.notificationCenter
+        for n in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+                  NSWorkspace.screensDidWakeNotification] {
+            ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.registerHotKeys() }
+        }
         // macOS switched dark/light (Control Centre, Automatic, ⌃⌥⌘D): show the matching wallpaper
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
                                                             object: nil, queue: .main) { _ in
@@ -3414,7 +3475,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     static let hotKeyLabel = "⌃⌥⌘T"
 
-    func registerHotKey() {
+    func installHotKeyHandler() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, ud in
             guard let ud = ud, let event = event else { return noErr }
@@ -3425,15 +3486,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async { if hk.id == 2 { app.toggleMode() } else { app.picker.toggle() } }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
+    }
+
+    func registerHotKeys() {
+        if let k = modeKey { UnregisterEventHotKey(k); modeKey = nil }
+        if let k = hotKey { UnregisterEventHotKey(k); hotKey = nil }
+        let mods = UInt32(controlKey | optionKey | cmdKey)
         let mid = EventHotKeyID(signature: OSType(0x54484d45), id: 2)
-        if RegisterEventHotKey(UInt32(kVK_ANSI_D), UInt32(controlKey | optionKey | cmdKey), mid,
-                               GetApplicationEventTarget(), 0, &modeKey) != noErr {
-            NSLog("theme-menubar: shortcut %@ is taken", App.modeKeyLabel)
-        }
+        let ms = RegisterEventHotKey(UInt32(kVK_ANSI_D), mods, mid, GetApplicationEventTarget(), 0, &modeKey)
+        if ms != noErr { modeKey = nil; logLine("shortcut \(App.modeKeyLabel) is taken (\(ms))") }
         let id = EventHotKeyID(signature: OSType(0x54484d45), id: 1)  // 'THME'
-        let status = RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(controlKey | optionKey | cmdKey), id,
-                                         GetApplicationEventTarget(), 0, &hotKey)
-        if status != noErr { NSLog("theme-menubar: shortcut %@ is taken (%d)", App.hotKeyLabel, status) }
+        let ts = RegisterEventHotKey(UInt32(kVK_ANSI_T), mods, id, GetApplicationEventTarget(), 0, &hotKey)
+        if ts != noErr { hotKey = nil; logLine("shortcut \(App.hotKeyLabel) is taken (\(ts))") }
     }
 
     func entry(_ title: String, _ args: [String]?, _ swatchColors: [String]? = nil) -> NSMenuItem {
@@ -3551,6 +3615,10 @@ def cmd_menubar(args):
         return
     app = menubar_build()
     subprocess.run(["pkill", "-f", MENUBAR_APP], capture_output=True)  # restart with the new build
+    for _ in range(30):  # until it is gone: the new one would see its lock and step aside
+        if subprocess.run(["pgrep", "-f", MENUBAR_APP], capture_output=True).returncode != 0:
+            break
+        time.sleep(0.1)
     if sub == "install":
         os.makedirs(os.path.dirname(MENUBAR_PLIST), exist_ok=True)
         with open(MENUBAR_PLIST, "wb") as f:
@@ -3561,6 +3629,13 @@ def cmd_menubar(args):
         if r.returncode != 0:
             sys.exit("launchctl: " + r.stderr.strip())
         print("menu-bar switcher installed: starts at login (remove: theme menubar uninstall)")
+    elif os.path.exists(MENUBAR_PLIST):
+        # the login item owns it: pkill above counts as a crash, so launchd would start a second one
+        subprocess.run(["launchctl", "bootout", "gui/%s/%s" % (uid, MENUBAR_LABEL)], capture_output=True)
+        r = subprocess.run(["launchctl", "bootstrap", "gui/" + uid, MENUBAR_PLIST], capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit("launchctl: " + r.stderr.strip())
+        print("menu-bar switcher restarted (login item)")
     else:
         subprocess.Popen([app, SELF], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         print("menu-bar switcher started (theme menubar install: also start it at login)")
