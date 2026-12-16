@@ -379,7 +379,7 @@ theme("light-owl", "night-owl", "light", None, [],
 # --- Moby (custom): Night Owl's accents, low contrast on a dark silver grey (a hint of cool) in the dark half
 # (night-owl.nvim's blue backgrounds and blue-greys remapped to near-neutral greys of matching lightness,
 # squeezed together; its near-whites dimmed and neutralised; accents toned towards the background), and
-# a dimmer paper in the light half (Light Owl #fbfbfb -> #cdcdcd). The light half has no plugin, so
+# a dimmer paper in the light half (Light Owl #fbfbfb -> #cfcdc9, a hint warm). The light half has no plugin, so
 # mini.base16 follows the palette. ---
 family("moby", "moby-dark", "moby-light")
 theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
@@ -400,7 +400,7 @@ theme("moby-dark", "moby", "dark", ("night-owl", "night-owl"), [],
                   "#e0e2ea": "#a3a7ab", "#eef1f8": "#acb0b3", "#d2dee7": "#9ea2a6", "#cccccc": "#93979c",
                   "#c5e4fc": "#a0a4a8", "#caece6": "#9da1a5", "#d9f5dd": "#a4a8ac", "#80a4c2": "#9da3a8"})
 theme("moby-light", "moby", "light", None, [],
-      "bg=#cdcdcd bg_dark=#c3c3c3 bg_hl=#c3c3c3 sel=#b4b4b4 surface=#9da2a8 comment=#6d7489 muted=#4f5477 "
+      "bg=#cfcdc9 bg_dark=#c5c3bf bg_hl=#c5c3bf sel=#b6b4b0 surface=#9da2a8 comment=#6d7489 muted=#4f5477 "
       "fg=#313140 red=#c82322 orange=#b3413f yellow=#7f6301 green=#077657 cyan=#087375 blue=#2e61cf "
       "purple=#9241bf accent=#2e61cf author=#9241bf tab=#2a4e9b wall=cyan,blue silver=0.35",
       "#313140 #c82322 #077657 #7f6301 #1f6ca5 #bd2971 #1e736c #5c6a6a "
